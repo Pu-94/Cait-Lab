@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>登录 / 注册 · Cait-Lab</title>
+  <meta name="description" content="Cait-Lab 账号登录与注册。">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-mark">C</span>
+        <span>Cait-Lab<small>Personal Lab</small></span>
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">首页</a>
+        <a href="projects.html">作品</a>
+        <a href="files.html">文件</a>
+        <a href="about.html">关于</a>
+      </nav>
+      <div class="nav-actions">
+        <div id="navAccount"></div>
+        <button class="icon-btn" id="themeToggle" aria-label="切换主题"></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="section auth-section">
+      <div class="container">
+        <div class="auth-card">
+          <div class="auth-tabs">
+            <button class="auth-tab active" data-mode="login">登录</button>
+            <button class="auth-tab" data-mode="register">注册</button>
+          </div>
+
+          <div id="authAlert" class="auth-alert hidden"></div>
+
+          <form id="authForm" novalidate>
+            <div class="field register-only">
+              <label for="username">用户名</label>
+              <input type="text" id="username" autocomplete="username" placeholder="你的昵称" value="CinderonKyn">
+            </div>
+
+            <div class="field">
+              <label for="email">邮箱</label>
+              <input type="email" id="email" autocomplete="email" placeholder="you@example.com" required>
+            </div>
+
+            <div class="field">
+              <label for="password">密码</label>
+              <input type="password" id="password" autocomplete="current-password" placeholder="至少 6 位" required>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" id="submitBtn">登录</button>
+          </form>
+
+          <p class="auth-tip" id="authTip">
+            账号由 Supabase Auth 托管，密码经服务端加密存储，本站不保存明文密码。
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>© <span id="year">2026</span> Cait-Lab · 保留所有权利</span>
+      <nav class="footer-links">
+        <a href="index.html">首页</a>
+        <a href="projects.html">作品</a>
+        <a href="about.html">关于</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="assets/config.js"></script>
+  <script src="assets/main.js"></script>
+  <script src="assets/auth.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const form = document.getElementById("authForm");
+      const alertBox = document.getElementById("authAlert");
+      const submitBtn = document.getElementById("submitBtn");
+      const tabs = document.querySelectorAll(".auth-tab");
+      const usernameField = document.querySelector(".register-only");
+      let mode = "login";
+      setMode(mode);
+
+      function showAlert(msg, type) {
+        alertBox.textContent = msg;
+        alertBox.className = "auth-alert " + (type || "error");
+      }
+      function clearAlert() {
+        alertBox.className = "auth-alert hidden";
+        alertBox.textContent = "";
+      }
+
+      function setMode(next) {
+        mode = next;
+        tabs.forEach(function (t) { t.classList.toggle("active", t.dataset.mode === mode); });
+        usernameField.classList.toggle("hidden", mode !== "register");
+        submitBtn.textContent = mode === "register" ? "创建账号" : "登录";
+        form.querySelector("#password").autocomplete =
+          mode === "register" ? "new-password" : "current-password";
+        clearAlert();
+      }
+
+      tabs.forEach(function (t) {
+        t.addEventListener("click", function () { setMode(t.dataset.mode); });
+      });
+
+      form.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        clearAlert();
+
+        if (!window.CaitAuth || !CaitAuth.isConfigReady()) {
+          showAlert("Supabase 尚未配置：请在 assets/config.js 填入项目 URL 和 anon key。", "error");
+          return;
+        }
+
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+        const username = document.getElementById("username").value.trim();
+
+        if (!email || !password) { showAlert("请填写邮箱和密码。", "error"); return; }
+        if (mode === "register" && password.length < 6) {
+          showAlert("密码至少需要 6 位。", "error"); return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = "处理中…";
+
+        try {
+          const sb = CaitAuth.getClient();
+
+          if (mode === "register") {
+            if (!username) { showAlert("请填写用户名。", "error"); resetBtn(); return; }
+            const { data, error } = await sb.auth.signUp({
+              email: email,
+              password: password,
+              options: { data: { username: username } }
+            });
+            if (error) throw error;
+
+            if (data.session) {
+              location.href = "files.html";
+            } else {
+              showAlert("注册成功！若开启了邮箱确认，请先查收邮件完成验证，再回来登录。", "success");
+              setMode("login");
+            }
+          } else {
+            const { error } = await sb.auth.signInWithPassword({ email: email, password: password });
+            if (error) throw error;
+            location.href = "files.html";
+          }
+        } catch (err) {
+          showAlert(friendlyError(err), "error");
+          resetBtn();
+        }
+
+        function resetBtn() {
+          submitBtn.disabled = false;
+          submitBtn.textContent = mode === "register" ? "创建账号" : "登录";
+        }
+      });
+
+      function friendlyError(err) {
+        if (!err) return "操作失败，请重试。";
+        const msg = err.message || "";
+        if (/Invalid login credentials/i.test(msg)) return "邮箱或密码不正确。";
+        if (/already registered|already exists/i.test(msg)) return "该邮箱已注册，可直接登录。";
+        if (/Email rate limit|too many/i.test(msg)) return "请求过于频繁，请稍后再试。";
+        return msg;
+      }
+
+      // 已登录则直接进入文件页
+      document.addEventListener("DOMContentLoaded", async function () {
+        CaitAuth.renderAccountNav();
+        if (CaitAuth.isConfigReady()) {
+          const u = await CaitAuth.getCurrentUser();
+          if (u) location.href = "files.html";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

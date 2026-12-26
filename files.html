@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我的文件 · Cait-Lab</title>
+  <meta name="description" content="上传与管理 Cait-Lab 文件，可选公开或私有。">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-mark">C</span>
+        <span>Cait-Lab<small>Personal Lab</small></span>
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">首页</a>
+        <a href="projects.html">作品</a>
+        <a href="files.html">文件</a>
+        <a href="about.html">关于</a>
+      </nav>
+      <div class="nav-actions">
+        <div id="navAccount"></div>
+        <button class="icon-btn" id="themeToggle" aria-label="切换主题"></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="section">
+      <div class="container">
+
+        <!-- 未登录提示 -->
+        <div id="loginPrompt" class="card hidden">
+          <h2>请先登录</h2>
+          <p>登录后即可上传文件并查看自己的文件。</p>
+          <div style="margin-top:20px; display:flex; gap:12px; flex-wrap:wrap;">
+            <a href="auth.html" class="btn btn-primary">前往登录 / 注册</a>
+            <a href="index.html" class="btn btn-ghost">返回首页</a>
+          </div>
+        </div>
+
+        <!-- 未配置提示 -->
+        <div id="configPrompt" class="card hidden">
+          <h2>Supabase 未配置</h2>
+          <p>请先在 <code>assets/config.js</code> 填入项目 URL 和 anon key，并按 <code>SETUP.md</code> 完成建表与存储桶。</p>
+        </div>
+
+        <!-- 已登录 -->
+        <div id="appView" class="hidden">
+          <div class="section-head">
+            <span class="eyebrow">Files</span>
+            <h2>我的文件</h2>
+            <p>上传文件到 Supabase Storage；公开文件所有人可见，私有文件仅本人可访问。</p>
+          </div>
+
+          <!-- 上传卡片 -->
+          <div class="card upload-card">
+            <form id="uploadForm">
+              <div class="field">
+                <label for="fileInput">选择文件</label>
+                <input type="file" id="fileInput" multiple>
+              </div>
+
+              <div class="field">
+                <label>可见性</label>
+                <div class="radio-row">
+                  <label class="radio"><input type="radio" name="visibility" value="private" checked> 私有（仅自己可见）</label>
+                  <label class="radio"><input type="radio" name="visibility" value="public"> 公开（所有人可见）</label>
+                </div>
+              </div>
+
+              <div id="uploadAlert" class="auth-alert hidden"></div>
+
+              <button type="submit" class="btn btn-primary" id="uploadBtn">上传文件</button>
+            </form>
+          </div>
+
+          <!-- 文件列表 -->
+          <div class="card" style="margin-top:22px;">
+            <div class="file-list-head">
+              <h3>文件列表</h3>
+              <button class="btn btn-ghost btn-sm" id="refreshBtn">刷新</button>
+            </div>
+            <div id="fileList" class="file-list">
+              <p class="mute-text">加载中…</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>© <span id="year">2026</span> Cait-Lab · 保留所有权利</span>
+      <nav class="footer-links">
+        <a href="index.html">首页</a>
+        <a href="projects.html">作品</a>
+        <a href="about.html">关于</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="assets/config.js"></script>
+  <script src="assets/main.js"></script>
+  <script src="assets/auth.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const loginPrompt = document.getElementById("loginPrompt");
+      const configPrompt = document.getElementById("configPrompt");
+      const appView = document.getElementById("appView");
+      const uploadForm = document.getElementById("uploadForm");
+      const uploadAlert = document.getElementById("uploadAlert");
+      const uploadBtn = document.getElementById("uploadBtn");
+      const fileList = document.getElementById("fileList");
+      const refreshBtn = document.getElementById("refreshBtn");
+
+      let currentUser = null;
+
+      const BUCKET = { public: "public-files", private: "private-files" };
+
+      function showAlert(el, msg, type) {
+        el.textContent = msg;
+        el.className = "auth-alert " + (type || "error");
+      }
+      function hideAlert(el) { el.className = "auth-alert hidden"; el.textContent = ""; }
+
+      async function init() {
+        CaitAuth.renderAccountNav();
+
+        if (!CaitAuth.isConfigReady()) {
+          configPrompt.classList.remove("hidden");
+          return;
+        }
+
+        currentUser = await CaitAuth.getCurrentUser();
+        if (!currentUser) {
+          loginPrompt.classList.remove("hidden");
+          return;
+        }
+
+        appView.classList.remove("hidden");
+        await loadFiles();
+      }
+
+      /* ---------- 列表 ---------- */
+      async function loadFiles() {
+        fileList.innerHTML = '<p class="mute-text">加载中…</p>';
+        const sb = CaitAuth.getClient();
+
+        const { data, error } = await sb
+          .from("files")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (error) {
+          fileList.innerHTML = '<p class="mute-text">加载失败：' + CaitAuth.escapeHtml(error.message) + "</p>";
+          return;
+        }
+        if (!data || !data.length) {
+          fileList.innerHTML = '<p class="mute-text">还没有文件，先上传一个吧。</p>';
+          return;
+        }
+
+        fileList.innerHTML = "";
+        data.forEach(function (f) {
+          fileList.appendChild(renderRow(f));
+        });
+      }
+
+      function renderRow(f) {
+        const row = document.createElement("div");
+        row.className = "file-row";
+        const isPublic = !!f.is_public;
+        const mine = f.user_id === currentUser.id;
+
+        const tag = document.createElement("span");
+        tag.className = "chip " + (isPublic ? "tag-public" : "tag-private");
+        tag.textContent = isPublic ? "公开" : "私有";
+
+        const meta = document.createElement("div");
+        meta.className = "file-meta";
+        meta.innerHTML =
+          '<span class="file-name">' + CaitAuth.escapeHtml(f.name) + "</span>" +
+          '<span class="mute-text">' + formatSize(f.size) + " · " + formatTime(f.created_at) + (mine ? "" : " · 他人") + "</span>";
+
+        const actions = document.createElement("div");
+        actions.className = "file-actions";
+
+        const dl = document.createElement("button");
+        dl.className = "btn btn-ghost btn-sm";
+        dl.textContent = "下载";
+        dl.addEventListener("click", function () { downloadFile(f); });
+        actions.appendChild(dl);
+
+        if (mine) {
+          const del = document.createElement("button");
+          del.className = "btn btn-ghost btn-sm btn-danger";
+          del.textContent = "删除";
+          del.addEventListener("click", function () { deleteFile(f, row); });
+          actions.appendChild(del);
+        }
+
+        row.appendChild(tag);
+        row.appendChild(meta);
+        row.appendChild(actions);
+        return row;
+      }
+
+      async function downloadFile(f) {
+        const sb = CaitAuth.getClient();
+        if (f.is_public) {
+          const url = SUPABASE_CONFIG.url + "/storage/v1/object/public/" + f.bucket + "/" + f.path;
+          window.open(url, "_blank");
+        } else {
+          const { data, error } = await sb.storage.from(f.bucket).createSignedUrl(f.path, 60 * 60);
+          if (error) { alert("签名链接失败：" + error.message); return; }
+          window.open(data.signedUrl, "_blank");
+        }
+      }
+
+      async function deleteFile(f, row) {
+        if (!confirm("确定删除「" + f.name + "」吗？")) return;
+        const sb = CaitAuth.getClient();
+
+        await sb.storage.from(f.bucket).remove([f.path]);
+        const { error } = await sb.from("files").delete().eq("id", f.id);
+        if (error) { alert("删除记录失败：" + error.message); return; }
+        row.remove();
+      }
+
+      /* ---------- 上传 ---------- */
+      uploadForm.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        hideAlert(uploadAlert);
+
+        const input = document.getElementById("fileInput");
+        const files = Array.prototype.slice.call(input.files || []);
+        if (!files.length) { showAlert(uploadAlert, "请先选择要上传的文件。", "error"); return; }
+
+        const visibility = document.querySelector('input[name="visibility"]:checked').value;
+        const bucket = BUCKET[visibility];
+        const sb = CaitAuth.getClient();
+
+        uploadBtn.disabled = true;
+        uploadBtn.textContent = "上传中…";
+
+        let ok = 0, fail = 0;
+        for (const file of files) {
+          const path = currentUser.id + "/" + Date.now() + "-" + file.name;
+          const { error: upErr } = await sb.storage.from(bucket).upload(path, file, { upsert: false });
+          if (upErr) { fail++; continue; }
+
+          const { error: dbErr } = await sb.from("files").insert({
+            user_id: currentUser.id,
+            name: file.name,
+            size: file.size,
+            path: path,
+            bucket: bucket,
+            is_public: visibility === "public"
+          });
+          if (dbErr) { fail++; continue; }
+          ok++;
+        }
+
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = "上传文件";
+        input.value = "";
+
+        if (fail === 0) {
+          showAlert(uploadAlert, "成功上传 " + ok + " 个文件。", "success");
+          await loadFiles();
+        } else {
+          showAlert(uploadAlert, "完成：成功 " + ok + " 个，失败 " + fail + " 个。", ok ? "success" : "error");
+        }
+      });
+
+      refreshBtn.addEventListener("click", loadFiles);
+
+      /* ---------- 工具 ---------- */
+      function formatSize(bytes) {
+        if (!bytes && bytes !== 0) return "-";
+        const units = ["B", "KB", "MB", "GB"];
+        let i = 0, n = bytes;
+        while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+        return n.toFixed(n >= 100 || i === 0 ? 0 : 1) + " " + units[i];
+      }
+      function formatTime(iso) {
+        if (!iso) return "-";
+        const d = new Date(iso);
+        return d.toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+      }
+
+      document.addEventListener("DOMContentLoaded", init);
+    })();
+  </script>
+</body>
+</html>
