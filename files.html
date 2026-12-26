@@ -34,8 +34,8 @@
 
         <!-- 未登录提示 -->
         <div id="loginPrompt" class="card hidden">
-          <h2>请先登录</h2>
-          <p>登录后即可上传文件并查看自己的文件。</p>
+          <h2 id="loginTitle">请先登录</h2>
+          <p id="loginDesc">登录后即可上传文件并查看自己的文件。</p>
           <div style="margin-top:20px; display:flex; gap:12px; flex-wrap:wrap;">
             <a href="auth.html" class="btn btn-primary">前往登录 / 注册</a>
             <a href="index.html" class="btn btn-ghost">返回首页</a>
@@ -100,6 +100,7 @@
       <nav class="footer-links">
         <a href="index.html">首页</a>
         <a href="projects.html">作品</a>
+        <a href="files.html">文件</a>
         <a href="about.html">关于</a>
       </nav>
     </div>
@@ -142,6 +143,25 @@
 
         currentUser = await CaitAuth.getCurrentUser();
         if (!currentUser) {
+          loginPrompt.classList.remove("hidden");
+          return;
+        }
+
+        const profile = await CaitAuth.getProfile(currentUser);
+        if (!profile || profile.status !== "approved") {
+          await CaitAuth.signOut();
+          const title = document.getElementById("loginTitle");
+          const desc = document.getElementById("loginDesc");
+          if (profile && profile.status === "pending") {
+            title.textContent = "等待审批";
+            desc.textContent = "你的账号正在等待管理员审批，通过后才能使用文件功能。";
+          } else if (profile && profile.status === "rejected") {
+            title.textContent = "未通过审批";
+            desc.textContent = "你的账号未通过审批，如有疑问请联系管理员。";
+          } else {
+            title.textContent = "账号资料异常";
+            desc.textContent = "请联系管理员处理后再试。";
+          }
           loginPrompt.classList.remove("hidden");
           return;
         }

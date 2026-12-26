@@ -1,5 +1,5 @@
 /* ============================================================
-   Cait-Lab 共享脚本：主题切换 / 导航高亮 / 年份
+   Cait-Lab 共享脚本：主题切换 / 导航高亮 / 年份 / 入场显现
    ============================================================ */
 
 (function () {
@@ -42,6 +42,22 @@
   /* ---------- 年份 ---------- */
   const yearEl = document.getElementById("year");
   if (yearEl) yearEl.textContent = new Date().getFullYear();
+
+  /* ---------- 入场显现（无 JS / 不支持 IO 时保持可见） ---------- */
+  const revealEls = document.querySelectorAll(".reveal");
+  if (revealEls.length && "IntersectionObserver" in window) {
+    revealEls.forEach(function (el) { el.classList.add("pending"); });
+    const io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.remove("pending");
+          entry.target.classList.add("visible");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12 });
+    revealEls.forEach(function (el) { io.observe(el); });
+  }
 
   /* ---------- 图标 ---------- */
   function moonIcon() {

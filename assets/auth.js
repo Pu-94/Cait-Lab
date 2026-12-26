@@ -51,6 +51,25 @@
     );
   }
 
+  // 占位邮箱域：本站不使用真实邮箱，登录标识为用户名，邮箱由用户名派生
+  const PLACEHOLDER_DOMAIN = "caitlab.local";
+
+  function placeholderEmail(username) {
+    return String(username).trim().toLowerCase() + "@" + PLACEHOLDER_DOMAIN;
+  }
+
+  // 读取当前用户的资料（角色 / 审批状态）
+  async function getProfile(user) {
+    if (!user) return null;
+    const sb = getClient();
+    const { data } = await sb
+      .from("profiles")
+      .select("username, role, status")
+      .eq("id", user.id)
+      .single();
+    return data || null;
+  }
+
   async function signOut() {
     const sb = getClient();
     await sb.auth.signOut();
@@ -75,9 +94,16 @@
       return;
     }
 
-    const name = usernameOf(user);
+    let profile = null;
+    try { profile = await getProfile(user); } catch (e) { profile = null; }
+    const isAdmin = profile && profile.role === "admin";
+
+    const name = (profile && profile.username) || usernameOf(user);
     const initial = (name || "U").charAt(0).toUpperCase();
     mount.innerHTML =
+      (isAdmin
+        ? '<a class="btn btn-ghost btn-sm" href="admin.html">审批</a>'
+        : "") +
       '<a class="nav-user" href="files.html" title="我的文件">' +
       '<span class="nav-avatar">' + initial + "</span>" +
       '<span class="nav-name">' + escapeHtml(name) + "</span>" +
@@ -123,6 +149,8 @@
     isConfigReady: isConfigReady,
     getCurrentUser: getCurrentUser,
     usernameOf: usernameOf,
+    placeholderEmail: placeholderEmail,
+    getProfile: getProfile,
     signOut: signOut,
     renderAccountNav: renderAccountNav,
     onAuthChange: onAuthChange,

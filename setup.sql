@@ -5,25 +5,51 @@
 -- ============================================================
 
 -- ---------- 1. 用户资料表（关联 Auth 用户） ----------
+-- role: admin / member；status: pending（待审批）/ approved（通过）/ rejected（拒绝）
 create table if not exists public.profiles (
   id         uuid primary key references auth.users(id) on delete cascade,
   username   text unique not null,
+  role       text not null default 'member',
+  status     text not null default 'pending',
   created_at timestamptz not null default now()
 );
 
+-- 兼容已建过旧表的库：补齐新增列
+alter table public.profiles add column if not exists role   text not null default 'member';
+alter table public.profiles add column if not exists status text not null default 'pending';
+
 alter table public.profiles enable row level security;
 
-drop policy if exists "profiles: 本人可读" on public.profiles;
-create policy "profiles: 本人可读" on public.profiles
-  for select using (auth.uid() = id);
+-- 管理员判定函数：security definer，内部查表绕过调用者 RLS，
+-- 避免在 profiles 策略里再查 profiles 导致无限递归（42P17）。
+create or replace function public.is_admin()
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  return exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid() and p.role = 'admin'
+  );
+end;
+$$;
 
+-- 本人可读自己；管理员可读全部
+drop policy if exists "profiles: 本人或管理员可读" on public.profiles;
+create policy "profiles: 本人或管理员可读" on public.profiles
+  for select using (auth.uid() = id or public.is_admin());
+
+-- 本人可插入自己的资料
 drop policy if exists "profiles: 本人可写" on public.profiles;
 create policy "profiles: 本人可写" on public.profiles
   for insert with check (auth.uid() = id);
 
-drop policy if exists "profiles: 本人可更新" on public.profiles;
-create policy "profiles: 本人可更新" on public.profiles
-  for update using (auth.uid() = id);
+-- 仅管理员可更新（审批通过 / 拒绝 / 改角色）
+drop policy if exists "profiles: 管理员可更新" on public.profiles;
+create policy "profiles: 管理员可更新" on public.profiles
+  for update using (public.is_admin());
 
 -- 注册成功后自动写入资料
 create or replace function public.handle_new_user()
@@ -32,10 +58,12 @@ language plpgsql
 security definer set search_path = public
 as $$
 begin
-  insert into public.profiles (id, username)
+  insert into public.profiles (id, username, role, status)
   values (
     new.id,
-    coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1))
+    coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1)),
+    'member',
+    'pending'
   );
   return new;
 end;
@@ -80,6 +108,7 @@ grant insert, delete on public.files to authenticated;
 
 grant select on public.profiles to anon, authenticated;
 grant insert, update on public.profiles to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
 
 -- ---------- 3. 存储桶 ----------
 insert into storage.buckets (id, name, public) values

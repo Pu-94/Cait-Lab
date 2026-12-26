@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>登录 / 注册 · Cait-Lab</title>
-  <meta name="description" content="Cait-Lab 账号登录与注册。">
+  <meta name="description" content="Cait-Lab 账号登录与注册（用户名 + 密码，需管理员审批）。">
   <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -40,26 +40,21 @@
           <div id="authAlert" class="auth-alert hidden"></div>
 
           <form id="authForm" novalidate>
-            <div class="field register-only">
-              <label for="username">用户名</label>
-              <input type="text" id="username" autocomplete="username" placeholder="你的昵称" value="CinderonKyn">
-            </div>
-
             <div class="field">
-              <label for="email">邮箱</label>
-              <input type="email" id="email" autocomplete="email" placeholder="you@example.com" required>
+              <label for="username">用户名</label>
+              <input type="text" id="username" autocomplete="username" placeholder="字母、数字、下划线" value="">
             </div>
 
             <div class="field">
               <label for="password">密码</label>
-              <input type="password" id="password" autocomplete="current-password" placeholder="至少 6 位" required>
+              <input type="password" id="password" autocomplete="current-password" placeholder="请输入密码" required>
             </div>
 
             <button type="submit" class="btn btn-primary btn-block" id="submitBtn">登录</button>
           </form>
 
           <p class="auth-tip" id="authTip">
-            账号由 Supabase Auth 托管，密码经服务端加密存储，本站不保存明文密码。
+            注册后需管理员审批通过方可登录；密码经服务端加密存储，本站不保存明文密码。
           </p>
         </div>
       </div>
@@ -72,6 +67,7 @@
       <nav class="footer-links">
         <a href="index.html">首页</a>
         <a href="projects.html">作品</a>
+        <a href="files.html">文件</a>
         <a href="about.html">关于</a>
       </nav>
     </div>
@@ -89,7 +85,6 @@
       const alertBox = document.getElementById("authAlert");
       const submitBtn = document.getElementById("submitBtn");
       const tabs = document.querySelectorAll(".auth-tab");
-      const usernameField = document.querySelector(".register-only");
       let mode = "login";
       setMode(mode);
 
@@ -105,7 +100,6 @@
       function setMode(next) {
         mode = next;
         tabs.forEach(function (t) { t.classList.toggle("active", t.dataset.mode === mode); });
-        usernameField.classList.toggle("hidden", mode !== "register");
         submitBtn.textContent = mode === "register" ? "创建账号" : "登录";
         form.querySelector("#password").autocomplete =
           mode === "register" ? "new-password" : "current-password";
@@ -116,6 +110,10 @@
         t.addEventListener("click", function () { setMode(t.dataset.mode); });
       });
 
+      function validUsername(name) {
+        return /^[A-Za-z0-9_]{3,20}$/.test(name);
+      }
+
       form.addEventListener("submit", async function (e) {
         e.preventDefault();
         clearAlert();
@@ -125,23 +123,22 @@
           return;
         }
 
-        const email = document.getElementById("email").value.trim();
-        const password = document.getElementById("password").value;
         const username = document.getElementById("username").value.trim();
+        const password = document.getElementById("password").value;
 
-        if (!email || !password) { showAlert("请填写邮箱和密码。", "error"); return; }
-        if (mode === "register" && password.length < 6) {
-          showAlert("密码至少需要 6 位。", "error"); return;
+        if (!validUsername(username)) {
+          showAlert("用户名需为 3–20 位字母、数字或下划线。", "error"); return;
         }
+        if (!password) { showAlert("请输入密码。", "error"); return; }
 
         submitBtn.disabled = true;
         submitBtn.textContent = "处理中…";
 
         try {
           const sb = CaitAuth.getClient();
+          const email = CaitAuth.placeholderEmail(username);
 
           if (mode === "register") {
-            if (!username) { showAlert("请填写用户名。", "error"); resetBtn(); return; }
             const { data, error } = await sb.auth.signUp({
               email: email,
               password: password,
@@ -149,15 +146,32 @@
             });
             if (error) throw error;
 
-            if (data.session) {
-              location.href = "files.html";
-            } else {
-              showAlert("注册成功！若开启了邮箱确认，请先查收邮件完成验证，再回来登录。", "success");
-              setMode("login");
-            }
+            // 触发器已写入 profiles（member / pending）
+            showAlert("注册成功，等待管理员审批通过后即可登录。", "success");
+            setMode("login");
           } else {
             const { error } = await sb.auth.signInWithPassword({ email: email, password: password });
             if (error) throw error;
+
+            const user = (await sb.auth.getUser()).data.user;
+            const profile = await CaitAuth.getProfile(user);
+
+            if (!profile) {
+              await sb.auth.signOut();
+              showAlert("账号资料异常，请联系管理员。", "error");
+              return;
+            }
+            if (profile.status === "pending") {
+              await sb.auth.signOut();
+              showAlert("账号正在等待管理员审批，通过后才能登录。", "error");
+              return;
+            }
+            if (profile.status === "rejected") {
+              await sb.auth.signOut();
+              showAlert("账号未通过审批，如有疑问请联系管理员。", "error");
+              return;
+            }
+            // approved
             location.href = "files.html";
           }
         } catch (err) {
@@ -174,18 +188,23 @@
       function friendlyError(err) {
         if (!err) return "操作失败，请重试。";
         const msg = err.message || "";
-        if (/Invalid login credentials/i.test(msg)) return "邮箱或密码不正确。";
-        if (/already registered|already exists/i.test(msg)) return "该邮箱已注册，可直接登录。";
+        if (/Invalid login credentials/i.test(msg)) return "用户名或密码不正确。";
+        if (/already registered|already exists/i.test(msg)) return "该用户名已被注册。";
         if (/Email rate limit|too many/i.test(msg)) return "请求过于频繁，请稍后再试。";
         return msg;
       }
 
-      // 已登录则直接进入文件页
+      // 已登录且已审批 → 直接进入文件页
       document.addEventListener("DOMContentLoaded", async function () {
         CaitAuth.renderAccountNav();
         if (CaitAuth.isConfigReady()) {
           const u = await CaitAuth.getCurrentUser();
-          if (u) location.href = "files.html";
+          if (u) {
+            const profile = await CaitAuth.getProfile(u);
+            if (profile && profile.status === "approved") {
+              location.href = "files.html";
+            }
+          }
         }
       });
     })();

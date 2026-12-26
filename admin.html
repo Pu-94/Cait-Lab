@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>账号审批 · Cait-Lab</title>
+  <meta name="description" content="管理员审批新注册账号（仅管理员可见）。">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-mark">C</span>
+        <span>Cait-Lab<small>Personal Lab</small></span>
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">首页</a>
+        <a href="projects.html">作品</a>
+        <a href="files.html">文件</a>
+        <a href="admin.html">审批</a>
+        <a href="about.html">关于</a>
+      </nav>
+      <div class="nav-actions">
+        <div id="navAccount"></div>
+        <button class="icon-btn" id="themeToggle" aria-label="切换主题"></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="section">
+      <div class="container">
+
+        <div id="configPrompt" class="card hidden">
+          <h2>Supabase 未配置</h2>
+          <p>请先在 <code>assets/config.js</code> 填入项目 URL 和 anon key。</p>
+        </div>
+
+        <div id="loginPrompt" class="card hidden">
+          <h2>请先登录</h2>
+          <p>登录后再访问审批页面。</p>
+          <div style="margin-top:20px; display:flex; gap:12px; flex-wrap:wrap;">
+            <a href="auth.html" class="btn btn-primary">前往登录 / 注册</a>
+            <a href="index.html" class="btn btn-ghost">返回首页</a>
+          </div>
+        </div>
+
+        <div id="deniedPrompt" class="card hidden">
+          <h2>无权限</h2>
+          <p>审批页面仅管理员可访问。</p>
+          <div style="margin-top:20px; display:flex; gap:12px; flex-wrap:wrap;">
+            <a href="files.html" class="btn btn-ghost">返回文件页</a>
+            <a href="index.html" class="btn btn-ghost">返回首页</a>
+          </div>
+        </div>
+
+        <div id="adminView" class="hidden">
+          <div class="section-head">
+            <span class="eyebrow">Admin</span>
+            <h2>账号审批</h2>
+            <p>批准后账号即可登录；拒绝后该账号无法使用。管理员账号不在这里显示为待审批。</p>
+          </div>
+
+          <div class="card">
+            <div class="file-list-head">
+              <h3>全部账号</h3>
+              <button class="btn btn-ghost btn-sm" id="refreshBtn">刷新</button>
+            </div>
+            <div id="accountList" class="file-list">
+              <p class="mute-text">加载中…</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>© <span id="year">2026</span> Cait-Lab · 保留所有权利</span>
+      <nav class="footer-links">
+        <a href="index.html">首页</a>
+        <a href="projects.html">作品</a>
+        <a href="files.html">文件</a>
+        <a href="about.html">关于</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="assets/config.js"></script>
+  <script src="assets/main.js"></script>
+  <script src="assets/auth.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const configPrompt = document.getElementById("configPrompt");
+      const loginPrompt = document.getElementById("loginPrompt");
+      const deniedPrompt = document.getElementById("deniedPrompt");
+      const adminView = document.getElementById("adminView");
+      const accountList = document.getElementById("accountList");
+      const refreshBtn = document.getElementById("refreshBtn");
+
+      let currentUser = null;
+      let currentProfile = null;
+
+      const STATUS_TEXT = { pending: "待审批", approved: "已通过", rejected: "已拒绝" };
+      const ROLE_TEXT = { admin: "管理员", member: "成员" };
+
+      async function init() {
+        CaitAuth.renderAccountNav();
+
+        if (!CaitAuth.isConfigReady()) {
+          configPrompt.classList.remove("hidden");
+          return;
+        }
+
+        currentUser = await CaitAuth.getCurrentUser();
+        if (!currentUser) {
+          loginPrompt.classList.remove("hidden");
+          return;
+        }
+
+        currentProfile = await CaitAuth.getProfile(currentUser);
+        if (!currentProfile || currentProfile.role !== "admin") {
+          deniedPrompt.classList.remove("hidden");
+          return;
+        }
+
+        adminView.classList.remove("hidden");
+        await loadAccounts();
+      }
+
+      async function loadAccounts() {
+        accountList.innerHTML = '<p class="mute-text">加载中…</p>';
+        const sb = CaitAuth.getClient();
+
+        const { data, error } = await sb
+          .from("profiles")
+          .select("id, username, role, status, created_at")
+          .order("created_at", { ascending: false });
+
+        if (error) {
+          accountList.innerHTML = '<p class="mute-text">加载失败：' + CaitAuth.escapeHtml(error.message) + "</p>";
+          return;
+        }
+        if (!data || !data.length) {
+          accountList.innerHTML = '<p class="mute-text">还没有账号。</p>';
+          return;
+        }
+
+        accountList.innerHTML = "";
+        data.forEach(function (a) { accountList.appendChild(renderRow(a)); });
+      }
+
+      function renderRow(a) {
+        const row = document.createElement("div");
+        row.className = "file-row";
+
+        const meta = document.createElement("div");
+        meta.className = "file-meta";
+        meta.innerHTML =
+          '<span class="file-name">' + CaitAuth.escapeHtml(a.username) + "</span>" +
+          '<span class="mute-text">' +
+          (ROLE_TEXT[a.role] || a.role) + " · " + formatTime(a.created_at) +
+          "</span>";
+
+        const tag = document.createElement("span");
+        tag.className = "chip " + statusClass(a.status);
+        tag.textContent = STATUS_TEXT[a.status] || a.status;
+
+        const actions = document.createElement("div");
+        actions.className = "file-actions";
+
+        if (a.role !== "admin") {
+          if (a.status !== "approved") {
+            const approve = document.createElement("button");
+            approve.className = "btn btn-ghost btn-sm";
+            approve.textContent = "通过";
+            approve.addEventListener("click", function () { setStatus(a, "approved", row); });
+            actions.appendChild(approve);
+          }
+          if (a.status !== "rejected") {
+            const reject = document.createElement("button");
+            reject.className = "btn btn-ghost btn-sm btn-danger";
+            reject.textContent = "拒绝";
+            reject.addEventListener("click", function () { setStatus(a, "rejected", row); });
+            actions.appendChild(reject);
+          }
+        } else {
+          actions.appendChild(document.createElement("span")).textContent = "—";
+        }
+
+        row.appendChild(tag);
+        row.appendChild(meta);
+        row.appendChild(actions);
+        return row;
+      }
+
+      function statusClass(status) {
+        if (status === "approved") return "tag-public";
+        if (status === "rejected") return "btn-danger";
+        return "tag-private";
+      }
+
+      async function setStatus(account, status, row) {
+        const sb = CaitAuth.getClient();
+        const { error } = await sb
+          .from("profiles")
+          .update({ status: status })
+          .eq("id", account.id);
+
+        if (error) {
+          alert("操作失败：" + error.message);
+          return;
+        }
+        await loadAccounts();
+      }
+
+      function formatTime(iso) {
+        if (!iso) return "-";
+        return new Date(iso).toLocaleString("zh-CN", {
+          year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit"
+        });
+      }
+
+      refreshBtn.addEventListener("click", loadAccounts);
+      document.addEventListener("DOMContentLoaded", init);
+    })();
+  </script>
+</body>
+</html>

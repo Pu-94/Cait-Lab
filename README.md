@@ -16,15 +16,18 @@
 Cait-Lab/
 ├── index.html        # 首页
 ├── projects.html     # 作品与实验
-├── files.html       # 文件上传与列表（需登录）
-├── auth.html         # 登录 / 注册
+├── files.html        # 文件上传与列表（需登录且已审批）
+├── auth.html         # 登录 / 注册（用户名 + 密码）
+├── admin.html        # 管理员审批页（仅 admin 可见）
 ├── about.html        # 关于与联系
 ├── assets/
 │   ├── style.css     # 共享样式（明暗主题、响应式、表单与文件列表）
-│   ├── main.js       # 共享脚本（主题切换、导航高亮、年份）
-│   ├── config.js     # Supabase 项目 URL 与 anon key（需填写）
-│   └── auth.js       # Supabase 认证封装与导航账号区
-├── SETUP.md          # Supabase 建表、RLS 与存储桶配置步骤
+│   ├── main.js       # 共享脚本（主题切换、导航高亮、年份、入场显现）
+│   ├── config.js     # Supabase 项目 URL 与 publishable key
+│   └── auth.js       # Supabase 认证封装、资料读取与导航账号区
+├── setup.sql         # 建表、RLS 策略与存储桶完整脚本
+├── SETUP.md          # Supabase 接入与审批流程说明
+├── supabase/         # Supabase CLI 项目配置（config.jsonc，不含密钥）
 ├── .github/
 │   └── workflows/
 │       └── static.yml # GitHub Pages 部署工作流
@@ -33,7 +36,8 @@ Cait-Lab/
 
 ## 功能
 
-- 账号：Supabase Auth 邮箱注册 / 登录 / 退出，会话本地保持。
+- 账号：用户名 + 密码注册 / 登录 / 退出，会话本地保持；新注册需管理员审批通过。
+- 审批：管理员在审批页查看全部账号，通过 / 拒绝待审批成员。
 - 文件：登录后上传到 Supabase Storage，可选**私有**（仅本人）或**公开**（所有人可见）。
 - 主题：跟随系统明暗色，可手动切换并记忆。
 
