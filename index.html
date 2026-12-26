@@ -1,802 +1,142 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cait-Lab - 科学计算与人工智能实验室</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        /* ============ 基础样式 ============ */
-        :root {
-            /* 浅色主题变量 */
-            --primary-color: #667eea;
-            --secondary-color: #764ba2;
-            --bg-color: #ffffff;
-            --text-color: #333333;
-            --card-bg: #f8f9fa;
-            --header-bg: rgba(255, 255, 255, 0.95);
-            --border-color: #e1e4e8;
-            --shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-            --hover-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-            --gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        }
-
-        [data-theme="dark"] {
-            /* 深色主题变量 */
-            --primary-color: #8a63d2;
-            --secondary-color: #9d4edd;
-            --bg-color: #121212;
-            --text-color: #f0f0f0;
-            --card-bg: #1e1e1e;
-            --header-bg: rgba(30, 30, 30, 0.95);
-            --border-color: #333333;
-            --shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-            --hover-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-            --gradient: linear-gradient(135deg, #8a63d2 0%, #9d4edd 100%);
-        }
-
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            transition: background-color 0.3s, color 0.3s, border-color 0.3s;
-        }
-
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-color);
-            line-height: 1.6;
-            min-height: 100vh;
-            overflow-x: hidden;
-        }
-
-        /* ============ 顶部导航栏 ============ */
-        header {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            background-color: var(--header-bg);
-            backdrop-filter: blur(10px);
-            border-bottom: 1px solid var(--border-color);
-            z-index: 1000;
-            padding: 0 5%;
-            height: 70px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            box-shadow: var(--shadow);
-        }
-
-        .logo {
-            display: flex;
-            align-items: center;
-            gap: 15px;
-        }
-
-        .logo-icon {
-            font-size: 28px;
-            color: var(--primary-color);
-        }
-
-        .logo-text h1 {
-            font-size: 24px;
-            font-weight: 700;
-            background: var(--gradient);
-            -webkit-background-clip: text;
-            background-clip: text;
-            color: transparent;
-        }
-
-        .logo-text p {
-            font-size: 12px;
-            color: var(--text-color);
-            opacity: 0.8;
-        }
-
-        .nav-right {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-        }
-
-        /* 社区按钮样式 */
-        .community-btn {
-            padding: 8px 20px;
-            background-color: transparent;
-            border: 1px solid var(--primary-color);
-            color: var(--primary-color);
-            border-radius: 25px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 14px;
-        }
-
-        .community-btn:hover {
-            background: var(--gradient);
-            color: white;
-            transform: translateY(-2px);
-            box-shadow: var(--hover-shadow);
-        }
-
-        /* 主题切换按钮 */
-        .theme-toggle {
-            background: none;
-            border: none;
-            cursor: pointer;
-            font-size: 20px;
-            color: var(--text-color);
-            opacity: 0.8;
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.3s;
-        }
-
-        .theme-toggle:hover {
-            opacity: 1;
-            background-color: var(--card-bg);
-        }
-
-        /* 用户登录状态 */
-        .user-section {
-            display: flex;
-            align-items: center;
-            gap: 15px;
-        }
-
-        .login-btn {
-            padding: 8px 20px;
-            background: var(--gradient);
-            color: white;
-            border: none;
-            border-radius: 25px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s;
-            text-decoration: none;
-            display: inline-block;
-        }
-
-        .login-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: var(--hover-shadow);
-        }
-
-        .user-profile {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            cursor: pointer;
-            padding: 5px 10px;
-            border-radius: 25px;
-            transition: background-color 0.3s;
-        }
-
-        .user-profile:hover {
-            background-color: var(--card-bg);
-        }
-
-        .user-avatar {
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            background-color: #333;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-weight: bold;
-            overflow: hidden;
-            border: 2px solid var(--primary-color);
-        }
-
-        .user-avatar img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-
-        .user-info {
-            display: flex;
-            flex-direction: column;
-        }
-
-        .user-name {
-            font-weight: 600;
-            font-size: 14px;
-        }
-
-        .user-level {
-            font-size: 12px;
-            opacity: 0.8;
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-
-        .level-badge {
-            background: var(--gradient);
-            color: white;
-            padding: 2px 8px;
-            border-radius: 10px;
-            font-size: 10px;
-        }
-
-        /* 用户下拉菜单 */
-        .user-dropdown {
-            position: absolute;
-            top: 70px;
-            right: 5%;
-            background-color: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 10px;
-            box-shadow: var(--shadow);
-            width: 200px;
-            display: none;
-            z-index: 1001;
-            overflow: hidden;
-        }
-
-        .user-dropdown.active {
-            display: block;
-        }
-
-        .dropdown-item {
-            padding: 15px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            text-decoration: none;
-            color: var(--text-color);
-            transition: background-color 0.3s;
-            border-bottom: 1px solid var(--border-color);
-        }
-
-        .dropdown-item:last-child {
-            border-bottom: none;
-        }
-
-        .dropdown-item:hover {
-            background-color: var(--bg-color);
-        }
-
-        .dropdown-item i {
-            width: 20px;
-            text-align: center;
-        }
-
-        /* ============ 主要内容区 ============ */
-        main {
-            margin-top: 70px;
-            padding: 40px 5%;
-        }
-
-        /* 英雄区域 */
-        .hero {
-            text-align: center;
-            padding: 80px 0;
-            max-width: 900px;
-            margin: 0 auto 60px;
-        }
-
-        .hero h2 {
-            font-size: 3.5rem;
-            margin-bottom: 20px;
-            background: var(--gradient);
-            -webkit-background-clip: text;
-            background-clip: text;
-            color: transparent;
-            line-height: 1.2;
-        }
-
-        .hero p {
-            font-size: 1.2rem;
-            opacity: 0.9;
-            max-width: 700px;
-            margin: 0 auto 40px;
-        }
-
-        .hero-btns {
-            display: flex;
-            gap: 20px;
-            justify-content: center;
-            margin-top: 30px;
-        }
-
-        .btn {
-            padding: 15px 30px;
-            border-radius: 30px;
-            font-weight: 600;
-            text-decoration: none;
-            transition: all 0.3s;
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .btn-primary {
-            background: var(--gradient);
-            color: white;
-            border: none;
-        }
-
-        .btn-primary:hover {
-            transform: translateY(-3px);
-            box-shadow: var(--hover-shadow);
-        }
-
-        .btn-secondary {
-            background-color: transparent;
-            color: var(--primary-color);
-            border: 2px solid var(--primary-color);
-        }
-
-        .btn-secondary:hover {
-            background-color: var(--primary-color);
-            color: white;
-        }
-
-        /* 页脚 */
-        footer {
-            background-color: var(--card-bg);
-            padding: 50px 5%;
-            margin-top: 80px;
-            border-top: 1px solid var(--border-color);
-        }
-
-        .footer-content {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 40px;
-            margin-bottom: 40px;
-        }
-
-        .footer-section h3 {
-            margin-bottom: 20px;
-            font-size: 1.2rem;
-        }
-
-        .footer-links {
-            list-style: none;
-        }
-
-        .footer-links li {
-            margin-bottom: 10px;
-        }
-
-        .footer-links a {
-            color: var(--text-color);
-            text-decoration: none;
-            opacity: 0.8;
-            transition: opacity 0.3s;
-        }
-
-        .footer-links a:hover {
-            opacity: 1;
-            color: var(--primary-color);
-        }
-
-        .social-links {
-            display: flex;
-            gap: 15px;
-            margin-top: 20px;
-        }
-
-        .social-links a {
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            background-color: var(--bg-color);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: var(--text-color);
-            text-decoration: none;
-            transition: all 0.3s;
-        }
-
-        .social-links a:hover {
-            background: var(--gradient);
-            color: white;
-            transform: translateY(-3px);
-        }
-
-        .copyright {
-            text-align: center;
-            padding-top: 30px;
-            border-top: 1px solid var(--border-color);
-            opacity: 0.7;
-            font-size: 14px;
-        }
-
-        /* ============ 响应式设计 ============ */
-        @media (max-width: 768px) {
-            header {
-                padding: 0 20px;
-            }
-            
-            .hero h2 {
-                font-size: 2.5rem;
-            }
-            
-            .hero-btns {
-                flex-direction: column;
-                align-items: center;
-            }
-            
-            .btn {
-                width: 100%;
-                max-width: 300px;
-                justify-content: center;
-            }
-            
-            .user-info {
-                display: none;
-            }
-            
-            .nav-right {
-                gap: 10px;
-            }
-            
-            /* 移动端调整社区按钮样式 */
-            .community-btn {
-                padding: 6px 12px;
-                font-size: 12px;
-            }
-            
-            .community-btn span {
-                display: none;
-            }
-        }
-
-        @media (max-width: 480px) {
-            .hero h2 {
-                font-size: 2rem;
-            }
-            
-            .copyright {
-                font-size: 12px;
-            }
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cait-Lab · 个人技术实验空间</title>
+  <meta name="description" content="Cait-Lab 是一个围绕人工智能、Web 工具与交互实验的个人技术实验室，持续打磨有趣、实用的小项目。">
+  <link rel="stylesheet" href="assets/style.css">
 </head>
-<body data-theme="light">
-    <!-- 顶部导航栏 -->
-    <header>
-        <div class="logo">
-            <div class="logo-icon">
-                <i class="fas fa-flask"></i>
-            </div>
-            <div class="logo-text">
-                <h1>Cait-Lab</h1>
-                <p>科学计算与人工智能实验室</p>
-            </div>
-        </div>
-        
-        <div class="nav-right">
-            <!-- 社区跳转按钮 -->
-            <a href="Community" class="community-btn">
-                <i class="fas fa-users"></i>
-                <span>社区</span>
-            </a>
-            
-            <!-- 主题切换按钮 -->
-            <button class="theme-toggle" id="themeToggle" aria-label="切换主题">
-                <i class="fas fa-moon"></i>
-            </button>
-            
-            <!-- 用户登录状态区域 -->
-            <div class="user-section">
-                <!-- 登录状态会通过JavaScript动态显示 -->
-                <div id="userDisplay"></div>
-                
-                <!-- 用户下拉菜单 -->
-                <div class="user-dropdown" id="userDropdown">
-                    <a href="profile.html" class="dropdown-item">
-                        <i class="fas fa-user"></i>
-                        <span>个人资料</span>
-                    </a>
-                    <a href="projects.html" class="dropdown-item">
-                        <i class="fas fa-project-diagram"></i>
-                        <span>我的项目</span>
-                    </a>
-                    <a href="settings.html" class="dropdown-item">
-                        <i class="fas fa-cog"></i>
-                        <span>设置</span>
-                    </a>
-                    <div class="dropdown-item" id="logoutBtn">
-                        <i class="fas fa-sign-out-alt"></i>
-                        <span>退出登录</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </header>
+<body>
 
-    <!-- 主要内容区 -->
-    <main>
-        <!-- 英雄区域 -->
-        <section class="hero">
-            <h2>探索人工智能的无限可能</h2>
-            <p>Cait-Lab是一个神秘的平台。</p>
-            <div class="hero-btns">
-                <a href="Community" class="btn btn-primary">
-                    <i class="fas fa-rocket"></i>
-                    开始探索
-                </a>
-                <a href="index.html" class="btn btn-secondary">
-                    <i class="fas fa-book"></i>
-                    了解更多
-                </a>
-            </div>
-        </section>
-    </main>
+  <!-- ============ 导航 ============ -->
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-mark">C</span>
+        <span>Cait-Lab<small>Personal Lab</small></span>
+      </a>
 
-    <!-- 页脚 -->
-    <footer>
-        <div class="footer-content">
-            <div class="footer-section">
-                <h3>Cait-Lab</h3>
-                <p>科学计算与人工智能实验室</p>
-                <p>致力于推动AI技术的发展和普及</p>
-            </div>
-            <div class="footer-section">
-                <h3>快速链接</h3>
-                <ul class="footer-links">
-                    <li><a href="index.html"></a></li>
-                    <li><a href="projects"></a></li>
-                    <li><a href="research"></a></li>
-                    <li><a href="Cait-Lab/Community"></a></li>
-                </ul>
-            </div>
-            <div class="footer-section">
-                <h3>资源</h3>
-                <ul class="footer-links">
-                    <li><a href="docs"></a></li>
-                    <li><a href="tutorials"></a></li>
-                    <li><a href="tools"></a></li>
-                    <li><a href="api"></a></li>
-                </ul>
-            </div>
-            <div class="footer-section">
-                <h3>联系我们</h3>
-                <p>Email: 13686133007@163.com</p>
-                <div class="social-links">
-                    <a href="#"><i class="fab fa-github"></i></a>
-                    <a href="#"><i class="fab fa-twitter"></i></a>
-                    <a href="#"><i class="fab fa-discord"></i></a>
-                    <a href="#"><i class="fas fa-envelope"></i></a>
-                </div>
-            </div>
-        </div>
-        <div class="copyright">
-            <p>&copy; 2026 Cait-Lab. 保留所有权利。</p>
-        </div>
-    </footer>
+      <nav class="nav-links">
+        <a href="index.html">首页</a>
+        <a href="projects.html">作品</a>
+        <a href="about.html">关于</a>
+      </nav>
 
-    <script>
-        // ============ 主题切换功能 ============
-        const themeToggle = document.getElementById('themeToggle');
-        const themeIcon = themeToggle.querySelector('i');
-        
-        // 检查本地存储的主题设置
-        const savedTheme = localStorage.getItem('caitlab-theme') || 'light';
-        document.body.setAttribute('data-theme', savedTheme);
-        updateThemeIcon(savedTheme);
-        
-        // 主题切换事件
-        themeToggle.addEventListener('click', () => {
-            const currentTheme = document.body.getAttribute('data-theme');
-            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
-            
-            document.body.setAttribute('data-theme', newTheme);
-            localStorage.setItem('caitlab-theme', newTheme);
-            updateThemeIcon(newTheme);
-        });
-        
-        function updateThemeIcon(theme) {
-            if (theme === 'dark') {
-                themeIcon.className = 'fas fa-sun';
-                themeToggle.setAttribute('aria-label', '切换到浅色模式');
-            } else {
-                themeIcon.className = 'fas fa-moon';
-                themeToggle.setAttribute('aria-label', '切换到深色模式');
-            }
-        }
-        
-        // ============ 用户登录状态管理 ============
-        const userDisplay = document.getElementById('userDisplay');
-        const userDropdown = document.getElementById('userDropdown');
-        const logoutBtn = document.getElementById('logoutBtn');
-        
-        // 检查登录状态
-        function checkLoginStatus() {
-            const userData = localStorage.getItem('caitlab_currentUser');
-            
-            if (userData) {
-                // 用户已登录
-                const user = JSON.parse(userData);
-                displayUserInfo(user);
-            } else {
-                // 用户未登录
-                displayLoginButton();
-            }
-        }
-        
-        // 显示用户信息
-        function displayUserInfo(user) {
-            // 获取用户名的首字母作为头像
-            const avatarLetter = user.nickname ? user.nickname.charAt(0).toUpperCase() : 
-                               user.username ? user.username.charAt(0).toUpperCase() : 'U';
-            
-            userDisplay.innerHTML = `
-                <div class="user-profile" id="userProfile">
-                    <div class="user-avatar">${avatarLetter}</div>
-                    <div class="user-info">
-                        <div class="user-name">${user.nickname || user.username}</div>
-                        <div class="user-level">
-                            <span>等级</span>
-                            <span class="level-badge">${user.level || '1'}</span>
-                        </div>
-                    </div>
-                    <i class="fas fa-chevron-down" style="font-size: 12px;"></i>
-                </div>
-            `;
-            
-            // 添加用户头像点击事件
-            document.getElementById('userProfile').addEventListener('click', toggleDropdown);
-        }
-        
-        // 显示登录按钮
-        function displayLoginButton() {
-            userDisplay.innerHTML = `
-                <a href="auth/login" class="login-btn">
-                    <i class="fas fa-sign-in-alt"></i>
-                    登录/注册
-                </a>
-            `;
-        }
-        
-        // 切换下拉菜单
-        function toggleDropdown() {
-            userDropdown.classList.toggle('active');
-        }
-        
-        // 退出登录
-        logoutBtn.addEventListener('click', () => {
-            localStorage.removeItem('caitlab_currentUser');
-            userDropdown.classList.remove('active');
-            checkLoginStatus();
-            showNotification('已退出登录', 'success');
-        });
-        
-        // 点击页面其他地方关闭下拉菜单
-        document.addEventListener('click', (event) => {
-            if (!event.target.closest('.user-section')) {
-                userDropdown.classList.remove('active');
-            }
-        });
-        
-        // ============ 通知功能 ============
-        function showNotification(message, type = 'info') {
-            // 创建通知元素
-            const notification = document.createElement('div');
-            notification.className = `notification ${type}`;
-            notification.innerHTML = `
-                <div class="notification-content">
-                    <i class="fas fa-${type === 'success' ? 'check-circle' : 'info-circle'}"></i>
-                    <span>${message}</span>
-                </div>
-                <button class="notification-close">
-                    <i class="fas fa-times"></i>
-                </button>
-            `;
-            
-            // 添加样式
-            notification.style.cssText = `
-                position: fixed;
-                top: 20px;
-                right: 20px;
-                background-color: ${type === 'success' ? '#d4edda' : '#d1ecf1'};
-                color: ${type === 'success' ? '#155724' : '#0c5460'};
-                border: 1px solid ${type === 'success' ? '#c3e6cb' : '#bee5eb'};
-                border-radius: 8px;
-                padding: 15px 20px;
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                min-width: 300px;
-                max-width: 400px;
-                z-index: 9999;
-                box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-                animation: slideIn 0.3s ease-out;
-            `;
-            
-            // 动画样式
-            const style = document.createElement('style');
-            style.textContent = `
-                @keyframes slideIn {
-                    from {
-                        transform: translateX(100%);
-                        opacity: 0;
-                    }
-                    to {
-                        transform: translateX(0);
-                        opacity: 1;
-                    }
-                }
-                .notification-content {
-                    display: flex;
-                    align-items: center;
-                    gap: 10px;
-                }
-                .notification-close {
-                    background: none;
-                    border: none;
-                    cursor: pointer;
-                    color: inherit;
-                    opacity: 0.7;
-                    transition: opacity 0.3s;
-                }
-                .notification-close:hover {
-                    opacity: 1;
-                }
-            `;
-            document.head.appendChild(style);
-            
-            // 关闭按钮事件
-            notification.querySelector('.notification-close').addEventListener('click', () => {
-                notification.remove();
-            });
-            
-            // 添加到页面
-            document.body.appendChild(notification);
-            
-            // 3秒后自动消失
-            setTimeout(() => {
-                if (notification.parentNode) {
-                    notification.remove();
-                }
-            }, 3000);
-        }
-        
-        // ============ 页面初始化 ============
-        document.addEventListener('DOMContentLoaded', () => {
-            checkLoginStatus();
-            
-            // 如果有登录成功的参数，显示欢迎通知
-            const urlParams = new URLSearchParams(window.location.search);
-            if (urlParams.get('login') === 'success') {
-                const userData = localStorage.getItem('caitlab_currentUser');
-                if (userData) {
-                    const user = JSON.parse(userData);
-                    showNotification(`欢迎回来，${user.nickname}！`, 'success');
-                }
-            }
-        });
-        
-        // ============ 页面滚动效果 ============
-        window.addEventListener('scroll', () => {
-            const header = document.querySelector('header');
-            if (window.scrollY > 50) {
-                header.style.boxShadow = 'var(--shadow)';
-            } else {
-                header.style.boxShadow = 'none';
-            }
-        });
-    </script>
+      <div class="nav-actions">
+        <a class="icon-btn" href="https://github.com/Pu-94/Cait-Lab" target="_blank" rel="noopener" aria-label="GitHub 仓库">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.72-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.35.77 1.05.77 2.12 0 1.53-.01 2.76-.01 3.14 0 .3.2.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+        </a>
+        <button class="icon-btn" id="themeToggle" aria-label="切换主题"></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ Hero ============ -->
+    <section class="hero">
+      <div class="hero-grid-bg"></div>
+      <div class="container hero-inner">
+        <span class="eyebrow">✦ Cait-Lab</span>
+        <h1>在代码里做实验，<br>把想法变成<span class="gradient-text">可用的作品</span>。</h1>
+        <p class="lead">
+          这里是一个围绕人工智能、Web 工具与交互实验的个人实验室。
+          从一个个小实验开始，持续打磨有趣、实用、能跑起来的项目。
+        </p>
+        <div class="hero-actions">
+          <a href="projects.html" class="btn btn-primary">
+            查看作品
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+          <a href="about.html" class="btn btn-ghost">了解更多</a>
+        </div>
+        <div class="hero-meta">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg>开源托管于 GitHub</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/></svg>纯静态站点</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>持续更新中</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 探索方向 ============ -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Focus</span>
+          <h2>正在探索的方向</h2>
+          <p>实验室围绕以下几个方向展开实验，每个方向都会逐步沉淀为具体项目。</p>
+        </div>
+
+        <div class="grid">
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg>
+            </div>
+            <h3>AI 实验</h3>
+            <p>探索大模型应用、提示词工程与自动化工作流，把 AI 能力接到真实可用的小工具里。</p>
+            <span class="card-tag"><span class="dot wip"></span>实验中</span>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18z"/></svg>
+            </div>
+            <h3>Web 工具</h3>
+            <p>面向日常场景的在线小工具：测速、转换、计算与效率助手，打开浏览器即可使用。</p>
+            <span class="card-tag"><span class="dot wip"></span>规划中</span>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-3.9 3.1L2 12l.8 3.9A4 4 0 0 0 6.7 19h10.6a4 4 0 0 0 3.9-3.1L22 12l-.8-3.9A4 4 0 0 0 17.3 5z"/></svg>
+            </div>
+            <h3>交互与游戏</h3>
+            <p>轻量网页小游戏与交互动效，关注操作手感、视觉反馈和浏览器里的趣味体验。</p>
+            <span class="card-tag"><span class="dot wip"></span>规划中</span>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+            </div>
+            <h3>数据与可视化</h3>
+            <p>把数据变成清晰直观的图表与页面，让信息更容易阅读、比较和分享。</p>
+            <span class="card-tag"><span class="dot wip"></span>规划中</span>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CTA ============ -->
+    <section class="section">
+      <div class="container">
+        <div class="card" style="text-align:center; padding:56px 28px;">
+          <h2 style="margin-bottom:12px;">想看看实验室里的作品？</h2>
+          <p style="color:var(--text-soft); max-width:520px; margin:0 auto 28px;">
+            作品页持续更新，收录已经完成和正在进行中的实验项目。
+          </p>
+          <a href="projects.html" class="btn btn-primary">
+            前往作品页
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ 页脚 ============ -->
+  <footer>
+    <div class="container footer-inner">
+      <span>© <span id="year">2026</span> Cait-Lab · 保留所有权利</span>
+      <nav class="footer-links">
+        <a href="index.html">首页</a>
+        <a href="projects.html">作品</a>
+        <a href="about.html">关于</a>
+        <a href="https://github.com/Pu-94/Cait-Lab" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="assets/main.js"></script>
 </body>
 </html>
-
-
