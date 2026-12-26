@@ -1,11 +1,10 @@
 /* ============================================================
    Cait-Lab · Supabase 配置
-   在 Supabase 后台：Project Settings → API
-   复制 Project URL 和 anon / public key 填到下面。
-   anon key 本就会暴露在前端，安全由 RLS 策略保证。
+   Project URL 与 publishable key（公开密钥）可放在前端，
+   安全由 RLS 策略保证；切勿写入 service_role / secret key。
    ============================================================ */
 
 const SUPABASE_CONFIG = {
-  url: "https://YOUR-PROJECT-REF.supabase.co",
-  anonKey: "YOUR-ANON-PUBLIC-KEY"
+  url: "https://uynfsmubmegtqkoqwfsi.supabase.co",
+  anonKey: "sb_publishable_rynDp0lHakpgM1DK7Tc0_A_vURztPHy"
 };

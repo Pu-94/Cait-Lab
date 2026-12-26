@@ -23,6 +23,7 @@ const SUPABASE_CONFIG = {
 
 ## 二、执行建表 SQL
 
+仓库根目录的 `setup.sql` 与下面这段完全一致，可直接打开复制。
 进入 Supabase 后台 **SQL Editor → New Query**，粘贴下面整段并运行：
 
 ```sql
@@ -85,6 +86,13 @@ create policy "files: 本人可上传" on public.files
 -- 仅本人可删除记录
 create policy "files: 本人可删除" on public.files
   for delete using (auth.uid() = user_id);
+
+-- 表级基础授权（RLS 之外，把权限授予公开 / 登录角色）
+grant usage on schema public to anon, authenticated;
+grant select on public.files to anon, authenticated;
+grant insert, delete on public.files to authenticated;
+grant select on public.profiles to anon, authenticated;
+grant insert, update on public.profiles to authenticated;
 
 -- ============ 3. 存储桶 ============
 insert into storage.buckets (id, name, public) values
