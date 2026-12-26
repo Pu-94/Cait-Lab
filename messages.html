@@ -20,6 +20,7 @@
         <a href="projects.html">作品</a>
         <a href="notes.html">笔记</a>
         <a href="messages.html">留言</a>
+        <a href="chat.html">私信</a>
         <a href="files.html">文件</a>
         <a href="about.html">关于</a>
       </nav>
@@ -83,6 +84,7 @@
         <a href="projects.html">作品</a>
         <a href="notes.html">笔记</a>
         <a href="messages.html">留言</a>
+        <a href="chat.html">私信</a>
         <a href="files.html">文件</a>
         <a href="about.html">关于</a>
         <a href="https://github.com/Pu-94/Cait-Lab" target="_blank" rel="noopener">GitHub</a>
@@ -90,10 +92,10 @@
     </div>
   </footer>
 
-  <script src="https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="assets/config.js"></script>
-  <script src="assets/auth.js"></script>
   <script src="assets/main.js"></script>
+  <script src="https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="assets/auth.js"></script>
   <script>
   (function () {
     "use strict";
@@ -190,16 +192,24 @@
       card.appendChild(head);
       card.appendChild(content);
 
+      const actions = document.createElement("div");
+      actions.className = "post-actions";
+
+      if (!mine) {
+        const dm = document.createElement("a");
+        dm.className = "btn btn-ghost btn-sm";
+        dm.href = "chat.html?u=" + m.user_id;
+        dm.textContent = "私信";
+        actions.appendChild(dm);
+      }
       if (canDelete) {
-        const actions = document.createElement("div");
-        actions.className = "post-actions";
         const del = document.createElement("button");
         del.className = "btn btn-ghost btn-sm btn-danger";
         del.textContent = "删除";
         del.addEventListener("click", function () { deleteMessage(m, card); });
         actions.appendChild(del);
-        card.appendChild(actions);
       }
+      card.appendChild(actions);
       return card;
     }
 

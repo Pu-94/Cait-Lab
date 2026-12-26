@@ -5,6 +5,19 @@
 (function () {
   "use strict";
 
+  /* ---------- 预连接：加速 CDN 与 Supabase 首连 ---------- */
+  function preconnect(href) {
+    if (!href) return;
+    const link = document.createElement("link");
+    link.rel = "preconnect";
+    link.href = href;
+    document.head.appendChild(link);
+  }
+  preconnect("https://fastly.jsdelivr.net");
+  if (typeof SUPABASE_CONFIG !== "undefined" && SUPABASE_CONFIG.url) {
+    preconnect(SUPABASE_CONFIG.url);
+  }
+
   /* ---------- 主题 ---------- */
   const root = document.documentElement;
   const stored = localStorage.getItem("caitlab-theme");

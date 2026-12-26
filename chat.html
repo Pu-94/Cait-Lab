@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>私信 · Cait-Lab</title>
+  <meta name="description" content="Cait-Lab 一对一私信：登录后与其他成员私下交流。">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-mark">C</span>
+        <span>Cait-Lab<small>Personal Lab</small></span>
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">首页</a>
+        <a href="projects.html">作品</a>
+        <a href="notes.html">笔记</a>
+        <a href="messages.html">留言</a>
+        <a href="chat.html">私信</a>
+        <a href="files.html">文件</a>
+        <a href="about.html">关于</a>
+      </nav>
+      <div class="nav-actions">
+        <div id="navAccount"></div>
+        <button class="icon-btn" id="themeToggle" aria-label="切换主题"></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="section">
+      <div class="container">
+
+        <div id="loginPrompt" class="card hidden">
+          <h2>请先登录</h2>
+          <p>登录并通过审批后，即可与其他成员一对一私信。</p>
+          <div style="margin-top:20px; display:flex; gap:12px; flex-wrap:wrap;">
+            <a href="auth.html" class="btn btn-primary">前往登录 / 注册</a>
+            <a href="index.html" class="btn btn-ghost">返回首页</a>
+          </div>
+        </div>
+
+        <div id="configPrompt" class="card hidden">
+          <h2>Supabase 未配置</h2>
+          <p>请先在 <code>assets/config.js</code> 填入项目 URL 和 anon key。</p>
+        </div>
+
+        <div id="appView" class="hidden">
+          <div class="chat-layout">
+            <aside class="chat-sessions">
+              <div class="chat-sessions-head">
+                <h3>私信</h3>
+                <select id="memberSelect">
+                  <option value="">选择成员…</option>
+                </select>
+              </div>
+              <div id="sessionList" class="session-list">
+                <div class="chat-empty">加载中…</div>
+              </div>
+            </aside>
+
+            <div class="chat-window">
+              <div class="chat-head" id="chatHead">选择左侧成员开始私信</div>
+              <div id="msgList" class="msg-list">
+                <div class="chat-empty">还没有打开会话。</div>
+              </div>
+              <form id="msgForm" class="chat-input">
+                <textarea id="msgInput" rows="1" placeholder="输入消息…"></textarea>
+                <button type="submit" class="btn btn-primary" id="sendBtn">发送</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>© <span id="year">2026</span> Cait-Lab · 保留所有权利</span>
+      <nav class="footer-links">
+        <a href="index.html">首页</a>
+        <a href="projects.html">作品</a>
+        <a href="notes.html">笔记</a>
+        <a href="messages.html">留言</a>
+        <a href="chat.html">私信</a>
+        <a href="files.html">文件</a>
+        <a href="about.html">关于</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="assets/config.js"></script>
+  <script src="assets/main.js"></script>
+  <script src="https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="assets/auth.js"></script>
+  <script>
+  (function () {
+    "use strict";
+
+    const loginPrompt = document.getElementById("loginPrompt");
+    const configPrompt = document.getElementById("configPrompt");
+    const appView = document.getElementById("appView");
+    const memberSelect = document.getElementById("memberSelect");
+    const sessionList = document.getElementById("sessionList");
+    const chatHead = document.getElementById("chatHead");
+    const msgList = document.getElementById("msgList");
+    const msgForm = document.getElementById("msgForm");
+    const msgInput = document.getElementById("msgInput");
+    const sendBtn = document.getElementById("sendBtn");
+
+    let me = null;
+    let myProfile = null;
+    let activePeer = null;
+    let names = {};
+    let pollTimer = null;
+
+    async function init() {
+      CaitAuth.renderAccountNav();
+      if (!CaitAuth.isConfigReady()) { configPrompt.classList.remove("hidden"); return; }
+
+      me = await CaitAuth.getCurrentUser();
+      if (!me) { loginPrompt.classList.remove("hidden"); return; }
+
+      myProfile = await CaitAuth.getProfile(me);
+      if (!myProfile || myProfile.status !== "approved") {
+        await CaitAuth.signOut();
+        loginPrompt.classList.remove("hidden");
+        return;
+      }
+
+      appView.classList.remove("hidden");
+      await loadMembers();
+      await loadSessions();
+
+      const params = new URLSearchParams(location.search);
+      const u = params.get("u");
+      if (u) openChat(u);
+
+      pollTimer = setInterval(refreshActive, 20000);
+    }
+
+    /* 成员下拉（已通过审批的其他成员） */
+    async function loadMembers() {
+      const sb = CaitAuth.getClient();
+      const { data } = await sb.from("profiles")
+        .select("id, username, status")
+        .eq("status", "approved");
+      names = {};
+      (data || []).forEach(function (p) {
+        if (p.id !== me.id) names[p.id] = p.username;
+      });
+      memberSelect.innerHTML = '<option value="">选择成员…</option>';
+      Object.keys(names).sort(function (a, b) { return names[a].localeCompare(names[b]); })
+        .forEach(function (id) {
+          const opt = document.createElement("option");
+          opt.value = id;
+          opt.textContent = names[id];
+          memberSelect.appendChild(opt);
+        });
+    }
+
+    /* 会话列表：聚合对方、最后一条、未读数 */
+    async function loadSessions() {
+      const sb = CaitAuth.getClient();
+      const { data, error } = await sb.from("direct_messages")
+        .select("id, sender_id, receiver_id, content, read_at, created_at")
+        .order("created_at", { ascending: false });
+      if (error) return;
+
+      const byPeer = {};
+      (data || []).forEach(function (m) {
+        const peer = m.sender_id === me.id ? m.receiver_id : m.sender_id;
+        if (!byPeer[peer]) byPeer[peer] = { last: m, unread: 0 };
+        if (m.receiver_id === me.id && !m.read_at) byPeer[peer].unread++;
+      });
+
+      sessionList.innerHTML = "";
+      const peers = Object.keys(byPeer).sort(function (a, b) {
+        return new Date(byPeer[b].last.created_at) - new Date(byPeer[a].last.created_at);
+      });
+      if (!peers.length) {
+        sessionList.innerHTML = '<div class="chat-empty">还没有私信，从上方选择成员开始。</div>';
+        return;
+      }
+
+      peers.forEach(function (pid) {
+        const s = byPeer[pid];
+        const name = names[pid] || "用户";
+        const item = document.createElement("div");
+        item.className = "session-item" + (pid === activePeer ? " active" : "");
+        item.innerHTML =
+          '<div class="post-avatar">' + CaitAuth.escapeHtml((name || "U").charAt(0).toUpperCase()) + "</div>" +
+          '<div class="session-main">' +
+            '<div class="session-name">' + CaitAuth.escapeHtml(name) + "</div>" +
+            '<div class="session-preview">' + CaitAuth.escapeHtml(s.last.content) + "</div>" +
+          "</div>" +
+          '<div class="session-meta">' +
+            '<span class="session-time">' + formatTime(s.last.created_at) + "</span>" +
+            (s.unread > 0 ? '<span class="badge">' + s.unread + "</span>" : "") +
+          "</div>";
+        item.addEventListener("click", function () { openChat(pid); });
+        sessionList.appendChild(item);
+      });
+    }
+
+    async function openChat(pid) {
+      activePeer = pid;
+      chatHead.textContent = names[pid] || "私信";
+      memberSelect.value = pid;
+      await loadMessages(pid);
+
+      const sb = CaitAuth.getClient();
+      await sb.from("direct_messages")
+        .update({ read_at: new Date().toISOString() })
+        .eq("receiver_id", me.id)
+        .eq("sender_id", pid)
+        .is("read_at", null);
+      loadSessions();
+    }
+
+    async function loadMessages(pid) {
+      const sb = CaitAuth.getClient();
+      const orClause = "and(sender_id.eq." + me.id + ",receiver_id.eq." + pid + "),and(sender_id.eq." + pid + ",receiver_id.eq." + me.id + ")";
+      const { data } = await sb.from("direct_messages")
+        .select("*")
+        .or(orClause)
+        .order("created_at", { ascending: true });
+
+      msgList.innerHTML = "";
+      if (!data || !data.length) {
+        msgList.innerHTML = '<div class="chat-empty">暂无消息，打个招呼吧。</div>';
+        return;
+      }
+      data.forEach(function (m) {
+        const mine = m.sender_id === me.id;
+        const row = document.createElement("div");
+        row.className = "msg-row" + (mine ? " mine" : "");
+        row.innerHTML =
+          '<div class="bubble">' +
+            '<div class="bubble-content">' + CaitAuth.escapeHtml(m.content) + "</div>" +
+            '<div class="bubble-time">' + formatTime(m.created_at) + "</div>" +
+          "</div>";
+        msgList.appendChild(row);
+      });
+      msgList.scrollTop = msgList.scrollHeight;
+    }
+
+    function refreshActive() {
+      if (!activePeer) return;
+      loadMessages(activePeer);
+      loadSessions();
+    }
+
+    msgForm.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const content = msgInput.value.trim();
+      if (!content || !activePeer) return;
+      sendBtn.disabled = true;
+      const sb = CaitAuth.getClient();
+      const { error } = await sb.from("direct_messages").insert({
+        sender_id: me.id,
+        receiver_id: activePeer,
+        content: content
+      });
+      sendBtn.disabled = false;
+      if (error) { alert("发送失败：" + error.message); return; }
+      msgInput.value = "";
+      loadMessages(activePeer);
+      loadSessions();
+    });
+
+    memberSelect.addEventListener("change", function () {
+      if (this.value) openChat(this.value);
+    });
+
+    function formatTime(iso) {
+      if (!iso) return "-";
+      const d = new Date(iso);
+      return d.toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    }
+
+    window.addEventListener("beforeunload", function () { if (pollTimer) clearInterval(pollTimer); });
+    document.addEventListener("DOMContentLoaded", init);
+  })();
+  </script>
+</body>
+</html>

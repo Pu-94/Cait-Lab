@@ -174,6 +174,43 @@ drop policy if exists "notes: 本人或管理员可删" on public.notes;
 create policy "notes: 本人或管理员可删" on public.notes
   for delete using (auth.uid() = user_id or public.is_admin());
 
+-- ---------- 5. 私聊消息表 ----------
+create table if not exists public.direct_messages (
+  id          uuid primary key default gen_random_uuid(),
+  sender_id   uuid not null references auth.users(id) on delete cascade,
+  receiver_id uuid not null references auth.users(id) on delete cascade,
+  content     text not null check (char_length(content) between 1 and 2000),
+  read_at     timestamptz,
+  created_at  timestamptz not null default now()
+);
+
+create index if not exists dm_pair_idx on public.direct_messages
+  (least(sender_id, receiver_id), greatest(sender_id, receiver_id), created_at desc);
+create index if not exists dm_receiver_unread_idx on public.direct_messages
+  (receiver_id) where read_at is null;
+
+alter table public.direct_messages enable row level security;
+
+-- 收发双方可读
+drop policy if exists "dm: 收发双方可读" on public.direct_messages;
+create policy "dm: 收发双方可读" on public.direct_messages
+  for select using (auth.uid() = sender_id or auth.uid() = receiver_id);
+
+-- 只能以本人身份发送
+drop policy if exists "dm: 本人可发送" on public.direct_messages;
+create policy "dm: 本人可发送" on public.direct_messages
+  for insert with check (auth.uid() = sender_id);
+
+-- 接收方可标记已读
+drop policy if exists "dm: 接收方可标记已读" on public.direct_messages;
+create policy "dm: 接收方可标记已读" on public.direct_messages
+  for update using (auth.uid() = receiver_id);
+
+-- 收发双方可删除消息
+drop policy if exists "dm: 收发双方可删" on public.direct_messages;
+create policy "dm: 收发双方可删" on public.direct_messages
+  for delete using (auth.uid() = sender_id or auth.uid() = receiver_id);
+
 -- ---------- 2.1 表级基础授权（RLS 之外，把权限授予公开/登录角色） ----------
 grant usage on schema public to anon, authenticated;
 
@@ -189,6 +226,9 @@ grant insert, delete on public.messages to authenticated;
 
 grant select on public.notes to anon, authenticated;
 grant insert, update, delete on public.notes to authenticated;
+
+grant select on public.direct_messages to authenticated;
+grant insert, update, delete on public.direct_messages to authenticated;
 
 grant execute on function public.bump_download(uuid) to anon, authenticated;
 
