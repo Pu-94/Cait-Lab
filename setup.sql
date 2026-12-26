@@ -88,6 +88,20 @@ create table if not exists public.files (
 
 alter table public.files enable row level security;
 
+-- 下载计数（默认 0）
+alter table public.files add column if not exists downloads bigint not null default 0;
+
+-- 下载计数递增：security definer 绕过 RLS，避免给文件表开放 update 权限
+create or replace function public.bump_download(p_id uuid)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  update public.files set downloads = downloads + 1 where id = p_id;
+end;
+$$;
+
 drop policy if exists "files: 公开或本人可读" on public.files;
 create policy "files: 公开或本人可读" on public.files
   for select using (is_public = true or auth.uid() = user_id);
@@ -100,6 +114,66 @@ drop policy if exists "files: 本人可删除" on public.files;
 create policy "files: 本人可删除" on public.files
   for delete using (auth.uid() = user_id);
 
+-- ---------- 3. 留言表 ----------
+create table if not exists public.messages (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  username   text not null,
+  content    text not null check (char_length(content) between 1 and 500),
+  status     text not null default 'approved',
+  created_at timestamptz not null default now()
+);
+
+alter table public.messages enable row level security;
+
+-- 公开可见已通过留言；本人可见自己的；管理员可见全部
+drop policy if exists "messages: 可读" on public.messages;
+create policy "messages: 可读" on public.messages
+  for select using (
+    status = 'approved' or auth.uid() = user_id or public.is_admin()
+  );
+
+-- 登录用户可留言
+drop policy if exists "messages: 本人可写" on public.messages;
+create policy "messages: 本人可写" on public.messages
+  for insert with check (auth.uid() = user_id);
+
+-- 本人或管理员可删除
+drop policy if exists "messages: 本人或管理员可删" on public.messages;
+create policy "messages: 本人或管理员可删" on public.messages
+  for delete using (auth.uid() = user_id or public.is_admin());
+
+-- ---------- 4. 笔记 / 动态表 ----------
+create table if not exists public.notes (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  username   text not null,
+  content    text not null check (char_length(content) between 1 and 2000),
+  is_public  boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+alter table public.notes enable row level security;
+
+-- 公开笔记所有人可读；本人可见私有；管理员可见全部
+drop policy if exists "notes: 可读" on public.notes;
+create policy "notes: 可读" on public.notes
+  for select using (is_public = true or auth.uid() = user_id or public.is_admin());
+
+-- 登录用户可写自己的笔记
+drop policy if exists "notes: 本人可写" on public.notes;
+create policy "notes: 本人可写" on public.notes
+  for insert with check (auth.uid() = user_id);
+
+-- 本人或管理员可改 / 删
+drop policy if exists "notes: 本人或管理员可改" on public.notes;
+create policy "notes: 本人或管理员可改" on public.notes
+  for update using (auth.uid() = user_id or public.is_admin());
+
+drop policy if exists "notes: 本人或管理员可删" on public.notes;
+create policy "notes: 本人或管理员可删" on public.notes
+  for delete using (auth.uid() = user_id or public.is_admin());
+
 -- ---------- 2.1 表级基础授权（RLS 之外，把权限授予公开/登录角色） ----------
 grant usage on schema public to anon, authenticated;
 
@@ -109,6 +183,14 @@ grant insert, delete on public.files to authenticated;
 grant select on public.profiles to anon, authenticated;
 grant insert, update on public.profiles to authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
+
+grant select on public.messages to anon, authenticated;
+grant insert, delete on public.messages to authenticated;
+
+grant select on public.notes to anon, authenticated;
+grant insert, update, delete on public.notes to authenticated;
+
+grant execute on function public.bump_download(uuid) to anon, authenticated;
 
 -- ---------- 3. 存储桶 ----------
 insert into storage.buckets (id, name, public) values

@@ -18,6 +18,8 @@
       <nav class="nav-links">
         <a href="index.html">首页</a>
         <a href="projects.html">作品</a>
+        <a href="notes.html">笔记</a>
+        <a href="messages.html">留言</a>
         <a href="files.html">文件</a>
         <a href="about.html">关于</a>
       </nav>
@@ -40,9 +42,21 @@
           <p>这里收录实验室里已经落地、以及正在推进中的项目。新项目会持续补充到下方列表。</p>
         </div>
 
-        <div class="grid">
+        <div class="toolbar">
+          <input type="search" id="projectSearch" placeholder="搜索作品名称、描述或标签…">
+          <div class="filter-chips" id="projectFilters">
+            <button type="button" class="filter-chip active" data-cat="all">全部</button>
+            <button type="button" class="filter-chip" data-cat="ai">AI 实验</button>
+            <button type="button" class="filter-chip" data-cat="web">Web 工具</button>
+            <button type="button" class="filter-chip" data-cat="game">交互游戏</button>
+            <button type="button" class="filter-chip" data-cat="data">数据可视化</button>
+          </div>
+        </div>
+        <div class="empty-state" id="projectEmpty" hidden>没有匹配的作品，换个关键词或分类试试。</div>
 
-          <article class="card project-card">
+        <div class="grid" id="projectGrid">
+
+          <article class="card project-card" data-cat="ai" data-keywords="ai 对话 大模型 提示词 上下文 api 聊天">
             <div class="project-top">
               <h3>AI 对话助手实验</h3>
               <span class="card-tag"><span class="dot wip"></span>进行中</span>
@@ -60,7 +74,7 @@
             </a>
           </article>
 
-          <article class="card project-card">
+          <article class="card project-card" data-cat="web" data-keywords="web 工具 效率 转换 计算 文本 纯前端 工具箱">
             <div class="project-top">
               <h3>在线效率工具箱</h3>
               <span class="card-tag"><span class="dot wip"></span>构思中</span>
@@ -76,7 +90,7 @@
             </a>
           </article>
 
-          <article class="card project-card">
+          <article class="card project-card" data-cat="game" data-keywords="游戏 canvas 休闲 交互 动效 计分 合集">
             <div class="project-top">
               <h3>网页小游戏合集</h3>
               <span class="card-tag"><span class="dot wip"></span>构思中</span>
@@ -93,7 +107,7 @@
             </a>
           </article>
 
-          <article class="card project-card">
+          <article class="card project-card" data-cat="data" data-keywords="数据 可视化 图表 看板 趋势 响应式 数据处理">
             <div class="project-top">
               <h3>数据可视化看板</h3>
               <span class="card-tag"><span class="dot wip"></span>构思中</span>
@@ -121,6 +135,8 @@
       <nav class="footer-links">
         <a href="index.html">首页</a>
         <a href="projects.html">作品</a>
+        <a href="notes.html">笔记</a>
+        <a href="messages.html">留言</a>
         <a href="files.html">文件</a>
         <a href="about.html">关于</a>
         <a href="https://github.com/Pu-94/Cait-Lab" target="_blank" rel="noopener">GitHub</a>
@@ -132,5 +148,43 @@
   <script src="assets/config.js"></script>
   <script src="assets/auth.js"></script>
   <script src="assets/main.js"></script>
+  <script>
+  (function () {
+    const grid = document.getElementById('projectGrid');
+    if (!grid) return;
+    const cards = Array.from(grid.querySelectorAll('.project-card'));
+    const search = document.getElementById('projectSearch');
+    const chips = document.getElementById('projectFilters');
+    const empty = document.getElementById('projectEmpty');
+    let activeCat = 'all';
+
+    function apply() {
+      const q = (search.value || '').trim().toLowerCase();
+      let shown = 0;
+      cards.forEach(function (card) {
+        const cat = card.dataset.cat;
+        const kw = (card.dataset.keywords || '').toLowerCase();
+        const title = (card.querySelector('h3').textContent || '').toLowerCase();
+        const desc = (card.querySelector('p').textContent || '').toLowerCase();
+        const matchCat = activeCat === 'all' || cat === activeCat;
+        const matchQ = !q || title.includes(q) || desc.includes(q) || kw.includes(q);
+        const show = matchCat && matchQ;
+        card.style.display = show ? '' : 'none';
+        if (show) shown++;
+      });
+      empty.hidden = shown > 0;
+    }
+
+    chips.addEventListener('click', function (e) {
+      const btn = e.target.closest('.filter-chip');
+      if (!btn) return;
+      chips.querySelectorAll('.filter-chip').forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      activeCat = btn.dataset.cat;
+      apply();
+    });
+    search.addEventListener('input', apply);
+  })();
+  </script>
 </body>
 </html>

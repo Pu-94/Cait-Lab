@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>留言板 · Cait-Lab</title>
+  <meta name="description" content="Cait-Lab 留言板：登录后留言交流，公开展示，本人可删除。">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-mark">C</span>
+        <span>Cait-Lab<small>Personal Lab</small></span>
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">首页</a>
+        <a href="projects.html">作品</a>
+        <a href="notes.html">笔记</a>
+        <a href="messages.html">留言</a>
+        <a href="files.html">文件</a>
+        <a href="about.html">关于</a>
+      </nav>
+      <div class="nav-actions">
+        <div id="navAccount"></div>
+        <button class="icon-btn" id="themeToggle" aria-label="切换主题"></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="section">
+      <div class="container">
+
+        <div id="loginPrompt" class="card hidden">
+          <h2>请先登录</h2>
+          <p>登录并通过审批后，即可在留言板留下想法；未登录可浏览公开留言。</p>
+          <div style="margin-top:20px; display:flex; gap:12px; flex-wrap:wrap;">
+            <a href="auth.html" class="btn btn-primary">前往登录 / 注册</a>
+            <a href="index.html" class="btn btn-ghost">返回首页</a>
+          </div>
+        </div>
+
+        <div id="configPrompt" class="card hidden">
+          <h2>Supabase 未配置</h2>
+          <p>请先在 <code>assets/config.js</code> 填入项目 URL 和 anon key。</p>
+        </div>
+
+        <div id="appView" class="hidden">
+          <div class="section-head">
+            <span class="eyebrow">Messages</span>
+            <h2>留言板</h2>
+            <p>留下想法、建议或问题；留言公开展示，仅本人和管理员可以删除。</p>
+          </div>
+
+          <div class="card" style="margin-bottom:22px;">
+            <form id="msgForm">
+              <div class="field">
+                <label for="msgInput">写下留言（1–500 字）</label>
+                <textarea id="msgInput" maxlength="500" rows="3" placeholder="说说你的想法、建议或问题…"></textarea>
+              </div>
+              <div id="msgAlert" class="auth-alert hidden"></div>
+              <button type="submit" class="btn btn-primary" id="msgBtn">发布留言</button>
+            </form>
+          </div>
+
+          <div id="msgList" class="post-list">
+            <p class="mute-text">加载中…</p>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>© <span id="year">2026</span> Cait-Lab · 保留所有权利</span>
+      <nav class="footer-links">
+        <a href="index.html">首页</a>
+        <a href="projects.html">作品</a>
+        <a href="notes.html">笔记</a>
+        <a href="messages.html">留言</a>
+        <a href="files.html">文件</a>
+        <a href="about.html">关于</a>
+        <a href="https://github.com/Pu-94/Cait-Lab" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="assets/config.js"></script>
+  <script src="assets/auth.js"></script>
+  <script src="assets/main.js"></script>
+  <script>
+  (function () {
+    "use strict";
+
+    const loginPrompt = document.getElementById("loginPrompt");
+    const configPrompt = document.getElementById("configPrompt");
+    const appView = document.getElementById("appView");
+    const msgForm = document.getElementById("msgForm");
+    const msgInput = document.getElementById("msgInput");
+    const msgAlert = document.getElementById("msgAlert");
+    const msgBtn = document.getElementById("msgBtn");
+    const msgList = document.getElementById("msgList");
+
+    let currentUser = null;
+    let currentProfile = null;
+
+    function showAlert(msg, type) {
+      msgAlert.textContent = msg;
+      msgAlert.className = "auth-alert " + (type || "error");
+    }
+    function hideAlert() { msgAlert.className = "auth-alert hidden"; msgAlert.textContent = ""; }
+
+    async function init() {
+      CaitAuth.renderAccountNav();
+      if (!CaitAuth.isConfigReady()) { configPrompt.classList.remove("hidden"); return; }
+
+      currentUser = await CaitAuth.getCurrentUser();
+      if (!currentUser) { loginPrompt.classList.remove("hidden"); return; }
+
+      currentProfile = await CaitAuth.getProfile(currentUser);
+      if (!currentProfile || currentProfile.status !== "approved") {
+        await CaitAuth.signOut();
+        loginPrompt.classList.remove("hidden");
+        return;
+      }
+
+      appView.classList.remove("hidden");
+      await loadMessages();
+    }
+
+    async function loadMessages() {
+      msgList.innerHTML = '<p class="mute-text">加载中…</p>';
+      const sb = CaitAuth.getClient();
+      const { data, error } = await sb
+        .from("messages")
+        .select("id, user_id, username, content, status, created_at")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        msgList.innerHTML = '<p class="mute-text">加载失败：' + CaitAuth.escapeHtml(error.message) + "</p>";
+        return;
+      }
+      renderList(data || []);
+    }
+
+    function renderList(rows) {
+      msgList.innerHTML = "";
+      if (!rows.length) {
+        msgList.innerHTML = '<div class="empty-state">还没有留言，来抢沙发吧。</div>';
+        return;
+      }
+      rows.forEach(function (m) { msgList.appendChild(renderCard(m)); });
+    }
+
+    function renderCard(m) {
+      const mine = currentUser && m.user_id === currentUser.id;
+      const isAdmin = currentProfile && currentProfile.role === "admin";
+      const canDelete = mine || isAdmin;
+      const name = m.username || "用户";
+
+      const card = document.createElement("article");
+      card.className = "post-card";
+
+      const head = document.createElement("div");
+      head.className = "post-head";
+
+      const avatar = document.createElement("div");
+      avatar.className = "post-avatar";
+      avatar.textContent = (name || "U").charAt(0).toUpperCase();
+
+      const meta = document.createElement("div");
+      meta.className = "post-meta";
+      meta.innerHTML =
+        '<span class="post-author">' + CaitAuth.escapeHtml(name) + "</span>" +
+        '<span class="post-time">' + formatTime(m.created_at) + (mine ? " · 我" : "") + "</span>";
+
+      head.appendChild(avatar);
+      head.appendChild(meta);
+
+      const content = document.createElement("div");
+      content.className = "post-content";
+      content.textContent = m.content;
+
+      card.appendChild(head);
+      card.appendChild(content);
+
+      if (canDelete) {
+        const actions = document.createElement("div");
+        actions.className = "post-actions";
+        const del = document.createElement("button");
+        del.className = "btn btn-ghost btn-sm btn-danger";
+        del.textContent = "删除";
+        del.addEventListener("click", function () { deleteMessage(m, card); });
+        actions.appendChild(del);
+        card.appendChild(actions);
+      }
+      return card;
+    }
+
+    msgForm.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      hideAlert();
+      const content = msgInput.value.trim();
+      if (!content) { showAlert("留言内容不能为空。", "error"); return; }
+      if (content.length > 500) { showAlert("留言不能超过 500 字。", "error"); return; }
+
+      msgBtn.disabled = true;
+      msgBtn.textContent = "发布中…";
+
+      const sb = CaitAuth.getClient();
+      const { error } = await sb.from("messages").insert({
+        user_id: currentUser.id,
+        username: currentProfile.username,
+        content: content
+      });
+
+      msgBtn.disabled = false;
+      msgBtn.textContent = "发布留言";
+
+      if (error) { showAlert("发布失败：" + error.message, "error"); return; }
+      msgInput.value = "";
+      showAlert("留言已发布。", "success");
+      await loadMessages();
+    });
+
+    async function deleteMessage(m, card) {
+      if (!confirm("确定删除这条留言吗？")) return;
+      const sb = CaitAuth.getClient();
+      const { error } = await sb.from("messages").delete().eq("id", m.id);
+      if (error) { alert("删除失败：" + error.message); return; }
+      card.remove();
+      if (!msgList.querySelector(".post-card")) {
+        msgList.innerHTML = '<div class="empty-state">还没有留言，来抢沙发吧。</div>';
+      }
+    }
+
+    function formatTime(iso) {
+      if (!iso) return "-";
+      const d = new Date(iso);
+      return d.toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    }
+
+    document.addEventListener("DOMContentLoaded", init);
+  })();
+  </script>
+</body>
+</html>

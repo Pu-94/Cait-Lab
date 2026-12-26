@@ -44,8 +44,11 @@ supabase db query --remote --file setup.sql --yes
 脚本包含：
 
 - `profiles` 表：`username`、`role`（admin / member）、`status`（pending / approved / rejected）
-- `files` 表：文件元数据与公开 / 私有标记
-- RLS 策略：本人可读自己、管理员可读全部、管理员可改审批状态；文件按本人隔离
+- `files` 表：文件元数据、公开 / 私有标记与下载计数 `downloads`
+- `messages` 表：留言内容、作者与状态，公开展示已通过留言，本人 / 管理员可删
+- `notes` 表：笔记内容、作者与公开 / 私有标记，仅本人可见私有笔记
+- RLS 策略：本人可读自己、管理员可读全部；留言 / 笔记 / 文件按本人隔离
+- `bump_download` RPC：以 security definer 递增文件下载计数，无需给文件表开放更新权限
 - 两个存储桶：`public-files`（公开）、`private-files`（私有）及对应策略
 
 > 如果是在已建过旧表的库上升级，脚本里的 `alter table ... add column if not exists` 会自动补齐 `role`、`status` 两列，可重复运行。

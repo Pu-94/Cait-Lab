@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>笔记 · Cait-Lab</title>
+  <meta name="description" content="Cait-Lab 动态笔记墙：登录后发布公开或私有笔记，记录想法与进度。">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-mark">C</span>
+        <span>Cait-Lab<small>Personal Lab</small></span>
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">首页</a>
+        <a href="projects.html">作品</a>
+        <a href="notes.html">笔记</a>
+        <a href="messages.html">留言</a>
+        <a href="files.html">文件</a>
+        <a href="about.html">关于</a>
+      </nav>
+      <div class="nav-actions">
+        <div id="navAccount"></div>
+        <button class="icon-btn" id="themeToggle" aria-label="切换主题"></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="section">
+      <div class="container">
+
+        <div id="loginPrompt" class="card hidden">
+          <h2>请先登录</h2>
+          <p>登录并通过审批后，即可发布笔记；公开笔记所有人可见，私有笔记仅自己可见。</p>
+          <div style="margin-top:20px; display:flex; gap:12px; flex-wrap:wrap;">
+            <a href="auth.html" class="btn btn-primary">前往登录 / 注册</a>
+            <a href="index.html" class="btn btn-ghost">返回首页</a>
+          </div>
+        </div>
+
+        <div id="configPrompt" class="card hidden">
+          <h2>Supabase 未配置</h2>
+          <p>请先在 <code>assets/config.js</code> 填入项目 URL 和 anon key。</p>
+        </div>
+
+        <div id="appView" class="hidden">
+          <div class="section-head">
+            <span class="eyebrow">Notes</span>
+            <h2>动态笔记</h2>
+            <p>随手记录想法、进度与片段；可选择公开给所有人，或仅自己可见。</p>
+          </div>
+
+          <div class="card" style="margin-bottom:22px;">
+            <form id="noteForm">
+              <div class="field">
+                <label for="noteInput">写下笔记（1–2000 字）</label>
+                <textarea id="noteInput" maxlength="2000" rows="4" placeholder="记录一段想法、一次迭代进度，或随手记的片段…"></textarea>
+              </div>
+              <div class="field">
+                <label>可见性</label>
+                <div class="radio-row">
+                  <label class="radio"><input type="radio" name="noteVis" value="public" checked> 公开（所有人可见）</label>
+                  <label class="radio"><input type="radio" name="noteVis" value="private"> 私有（仅自己可见）</label>
+                </div>
+              </div>
+              <div id="noteAlert" class="auth-alert hidden"></div>
+              <button type="submit" class="btn btn-primary" id="noteBtn">发布笔记</button>
+            </form>
+          </div>
+
+          <div class="toolbar">
+            <div class="filter-chips" id="noteFilters">
+              <button type="button" class="filter-chip active" data-nvis="all">全部</button>
+              <button type="button" class="filter-chip" data-nvis="public">公开</button>
+              <button type="button" class="filter-chip" data-nvis="private">私有</button>
+            </div>
+          </div>
+          <div class="empty-state" id="noteEmpty" hidden>没有匹配的笔记。</div>
+          <div id="noteList" class="post-list">
+            <p class="mute-text">加载中…</p>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>© <span id="year">2026</span> Cait-Lab · 保留所有权利</span>
+      <nav class="footer-links">
+        <a href="index.html">首页</a>
+        <a href="projects.html">作品</a>
+        <a href="notes.html">笔记</a>
+        <a href="messages.html">留言</a>
+        <a href="files.html">文件</a>
+        <a href="about.html">关于</a>
+        <a href="https://github.com/Pu-94/Cait-Lab" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="assets/config.js"></script>
+  <script src="assets/auth.js"></script>
+  <script src="assets/main.js"></script>
+  <script>
+  (function () {
+    "use strict";
+
+    const loginPrompt = document.getElementById("loginPrompt");
+    const configPrompt = document.getElementById("configPrompt");
+    const appView = document.getElementById("appView");
+    const noteForm = document.getElementById("noteForm");
+    const noteInput = document.getElementById("noteInput");
+    const noteAlert = document.getElementById("noteAlert");
+    const noteBtn = document.getElementById("noteBtn");
+    const noteList = document.getElementById("noteList");
+    const noteEmpty = document.getElementById("noteEmpty");
+    const noteFilters = document.getElementById("noteFilters");
+
+    let currentUser = null;
+    let currentProfile = null;
+    let allNotes = [];
+    let noteFilter = "all";
+
+    function showAlert(msg, type) {
+      noteAlert.textContent = msg;
+      noteAlert.className = "auth-alert " + (type || "error");
+    }
+    function hideAlert() { noteAlert.className = "auth-alert hidden"; noteAlert.textContent = ""; }
+
+    async function init() {
+      CaitAuth.renderAccountNav();
+      if (!CaitAuth.isConfigReady()) { configPrompt.classList.remove("hidden"); return; }
+
+      currentUser = await CaitAuth.getCurrentUser();
+      if (!currentUser) { loginPrompt.classList.remove("hidden"); return; }
+
+      currentProfile = await CaitAuth.getProfile(currentUser);
+      if (!currentProfile || currentProfile.status !== "approved") {
+        await CaitAuth.signOut();
+        loginPrompt.classList.remove("hidden");
+        return;
+      }
+
+      appView.classList.remove("hidden");
+      await loadNotes();
+    }
+
+    async function loadNotes() {
+      noteList.innerHTML = '<p class="mute-text">加载中…</p>';
+      const sb = CaitAuth.getClient();
+      const { data, error } = await sb
+        .from("notes")
+        .select("id, user_id, username, content, is_public, created_at")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        noteList.innerHTML = '<p class="mute-text">加载失败：' + CaitAuth.escapeHtml(error.message) + "</p>";
+        return;
+      }
+      allNotes = data || [];
+      renderFiltered();
+    }
+
+    function renderFiltered() {
+      const rows = allNotes.filter(function (n) {
+        const v = n.is_public ? "public" : "private";
+        return noteFilter === "all" || v === noteFilter;
+      });
+      noteList.innerHTML = "";
+      if (!rows.length) {
+        noteEmpty.hidden = false;
+        return;
+      }
+      noteEmpty.hidden = true;
+      rows.forEach(function (n) { noteList.appendChild(renderCard(n)); });
+    }
+
+    function renderCard(n) {
+      const mine = currentUser && n.user_id === currentUser.id;
+      const isAdmin = currentProfile && currentProfile.role === "admin";
+      const canDelete = mine || isAdmin;
+      const name = n.username || "用户";
+      const vis = n.is_public ? "公开" : "私有";
+
+      const card = document.createElement("article");
+      card.className = "post-card";
+
+      const head = document.createElement("div");
+      head.className = "post-head";
+
+      const avatar = document.createElement("div");
+      avatar.className = "post-avatar";
+      avatar.textContent = (name || "U").charAt(0).toUpperCase();
+
+      const meta = document.createElement("div");
+      meta.className = "post-meta";
+      meta.innerHTML =
+        '<span class="post-author">' + CaitAuth.escapeHtml(name) + "</span>" +
+        '<span class="post-time">' + formatTime(n.created_at) + (mine ? " · 我" : "") + "</span>";
+
+      head.appendChild(avatar);
+      head.appendChild(meta);
+
+      const content = document.createElement("div");
+      content.className = "post-content";
+      content.textContent = n.content;
+
+      card.appendChild(head);
+      card.appendChild(content);
+
+      const actions = document.createElement("div");
+      actions.className = "post-actions";
+      const tag = document.createElement("span");
+      tag.className = "chip " + (n.is_public ? "tag-public" : "tag-private");
+      tag.textContent = vis;
+      actions.appendChild(tag);
+
+      if (canDelete) {
+        const del = document.createElement("button");
+        del.className = "btn btn-ghost btn-sm btn-danger";
+        del.textContent = "删除";
+        del.addEventListener("click", function () { deleteNote(n, card); });
+        actions.appendChild(del);
+      }
+      card.appendChild(actions);
+      return card;
+    }
+
+    noteForm.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      hideAlert();
+      const content = noteInput.value.trim();
+      if (!content) { showAlert("笔记内容不能为空。", "error"); return; }
+      if (content.length > 2000) { showAlert("笔记不能超过 2000 字。", "error"); return; }
+
+      const vis = document.querySelector('input[name="noteVis"]:checked').value;
+      noteBtn.disabled = true;
+      noteBtn.textContent = "发布中…";
+
+      const sb = CaitAuth.getClient();
+      const { error } = await sb.from("notes").insert({
+        user_id: currentUser.id,
+        username: currentProfile.username,
+        content: content,
+        is_public: vis === "public"
+      });
+
+      noteBtn.disabled = false;
+      noteBtn.textContent = "发布笔记";
+
+      if (error) { showAlert("发布失败：" + error.message, "error"); return; }
+      noteInput.value = "";
+      showAlert("笔记已发布。", "success");
+      await loadNotes();
+    });
+
+    async function deleteNote(n, card) {
+      if (!confirm("确定删除这条笔记吗？")) return;
+      const sb = CaitAuth.getClient();
+      const { error } = await sb.from("notes").delete().eq("id", n.id);
+      if (error) { alert("删除失败：" + error.message); return; }
+      card.remove();
+      if (!noteList.querySelector(".post-card")) {
+        noteList.innerHTML = '<div class="empty-state">还没有笔记。</div>';
+      }
+    }
+
+    noteFilters.addEventListener("click", function (e) {
+      const btn = e.target.closest(".filter-chip");
+      if (!btn) return;
+      noteFilters.querySelectorAll(".filter-chip").forEach(function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      noteFilter = btn.dataset.nvis;
+      renderFiltered();
+    });
+
+    function formatTime(iso) {
+      if (!iso) return "-";
+      const d = new Date(iso);
+      return d.toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    }
+
+    document.addEventListener("DOMContentLoaded", init);
+  })();
+  </script>
+</body>
+</html>
